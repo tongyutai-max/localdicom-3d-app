@@ -26,8 +26,11 @@ input[type=file]{display:none}
 .m{font-size:12px;color:#8fa3bf;margin-top:2px;word-break:break-word}.w{font-size:12px;color:#f0b955;margin-top:2px}.f{font:11px ui-monospace,monospace;color:#6f819d;word-break:break-all}
 .row{display:flex;gap:6px;margin-top:6px}.row button{flex:1;background:#1e2a44;color:#e6edf7;border:1px solid #2c3d63;border-radius:8px;padding:8px;font-size:13px}.row button.on{background:#2f6fed;border-color:#2f6fed}
 #q{width:100%;padding:8px;border-radius:8px;background:#1e2a44;color:#e6edf7;border:1px solid #2c3d63;font-size:14px}.vrow{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 10px}.vrow canvas{background:#000;border-radius:4px}
-#viewer{position:fixed;inset:0;z-index:50;background:#0b1220;display:flex;flex-direction:column}#viewer[hidden]{display:none}
+#viewer{position:fixed;inset:0;z-index:50;background:#0b1220;display:flex;flex-direction:column}#viewer[hidden]{display:none}#slwrap[hidden]{display:none}
 #vbar{display:flex;align-items:center;gap:10px;padding:calc(env(safe-area-inset-top) + 6px) 12px 6px}#vbar b{font-size:15px}#vstat{flex:1;font-size:12px;color:#8fa3bf}#vbar button{background:#1e2a44;color:#e6edf7;border:1px solid #2c3d63;border-radius:8px;padding:8px 14px;font-size:14px}
+#slwrap{flex:1;min-height:0}#slgrid{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:3px;height:100%}.slc{position:relative;min-width:0;min-height:0;background:#000}.slc canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+#sl-info{padding:10px;font:12px ui-monospace,monospace;color:#c9d6ea;white-space:pre-wrap}#slpanel{padding:8px 12px calc(env(safe-area-inset-bottom) + 10px);background:#101a2e;font-size:13px}#slpanel[hidden]{display:none}
+#slpresets{display:flex;gap:6px;margin-bottom:8px}#slpresets button{flex:1;background:#1e2a44;color:#e6edf7;border:1px solid #2c3d63;border-radius:8px;padding:8px 0;font-size:12px}#sl-vol{background:#1e2a44;color:#e6edf7;border:1px solid #2c3d63;border-radius:8px;padding:6px}
 #vwrap{flex:1;position:relative;min-height:0}#vcanvas{width:100%;height:100%;display:block;touch-action:none}#vgiz{position:absolute;left:8px;top:8px;width:110px;height:110px;pointer-events:none}
 #vpanel{padding:8px 12px calc(env(safe-area-inset-bottom) + 10px);background:#101a2e;font-size:13px}
 #vpresets{display:flex;gap:6px;margin-bottom:8px}#vpresets button{flex:1;background:#1e2a44;color:#e6edf7;border:1px solid #2c3d63;border-radius:8px;padding:9px 0;font-size:13px}
@@ -62,13 +65,21 @@ details{margin:12px 0;font-size:13px}.badges{font-size:12px;color:#8fa3bf;margin
 </div>
 <div class="badges"><span id="ver"></span> | <span id="net"></span> | <span id="sw"></span></div>
 <div id="viewer" hidden>
-<div id="vbar"><b>3D view</b><span id="vstat"></span><button id="vclose">Close</button></div>
+<div id="vbar"><b>3D view</b><span id="vstat"></span><button id="vmode">Slices</button><button id="vclose">Close</button></div>
 <div id="vwrap"><canvas id="vcanvas"></canvas><canvas id="vgiz" width="110" height="110"></canvas></div>
+<div id="slwrap" hidden><div id="slgrid"><div class="slc"><canvas id="sl-ax"></canvas></div><div class="slc"><canvas id="sl-co"></canvas></div><div class="slc"><canvas id="sl-sa"></canvas></div><div class="slc"><div id="sl-info"></div></div></div></div>
+<div id="slpanel" hidden>
+<div id="slpresets"><button data-wl="300,1500">Default</button><button data-wl="400,1800">Bone</button><button data-wl="40,400">Soft</button><button data-wl="40,80">Brain</button><button data-wl="-600,1500">Lung</button></div>
+<div class="vctl"><label class="w">Level</label><input type="range" id="sl-c" min="-1000" max="2000" value="300"></div>
+<div class="vctl"><label class="w">Width</label><input type="range" id="sl-w" min="20" max="4000" value="1500"><span id="sl-wlv" class="m"></span></div>
+<div class="vctl"><select id="sl-vol" hidden></select></div>
+</div>
 <div id="vpanel">
 <div id="vpresets"><button data-v="anterior">Ant</button><button data-v="posterior">Post</button><button data-v="left">Left</button><button data-v="right">Right</button><button data-v="superior">Sup</button><button data-v="inferior">Inf</button></div>
 <div class="vctl"><label class="w"><input type="checkbox" id="sk-on" checked> Skin</label><input type="range" id="sk-op" min="5" max="100" value="40"><input type="number" id="sk-hu" value="-300" step="25" title="HU threshold"></div>
 <div class="vctl"><label class="w"><input type="checkbox" id="bo-on" checked> Bone</label><input type="range" id="bo-op" min="5" max="100" value="100"><input type="number" id="bo-hu" value="300" step="25" title="HU threshold"></div>
 <div class="vctl"><label><input type="checkbox" id="sk-keep" checked> Largest skin piece</label><label><input type="checkbox" id="bo-in" checked> Bone inside skin</label></div>
+<div class="vctl"><label><input type="checkbox" id="xh-on" checked> 3D crosshair</label></div>
 <div class="vctl"><label>Smooth <input type="number" class="sm" id="sm" value="6" min="0" max="20"></label><button id="vrebuild">Rebuild surfaces</button></div>
 </div></div>
 <script src="./main.js" type="module"></script>

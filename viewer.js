@@ -1,5 +1,6 @@
 import{extractSurface}from'./mesh.js';
 import{presetR,rotateR,persp,viewProj,rotColumnMajor}from'./cam.js';
+import{initSlices,renderSlices,getPoint,clearSlices}from'./slices.js';
 const $=id=>document.getElementById(id);
 const FOV=35*Math.PI/180;
 const VS=`#version 300 es
@@ -14,7 +15,11 @@ float b=max(dot(n,normalize(vec3(-0.7,-0.3,0.4))),0.0);
 float rim=pow(1.0-max(n.z,0.0),3.0)*0.22;
 o=vec4(uColor.rgb*(0.2+0.65*a+0.25*b)+vec3(rim),uColor.a);}`;
 const COLORS={skin:[0.87,0.67,0.56],bone:[0.94,0.91,0.82]};
-let gl=null,prog=null,U={},cv=null,gz=null,wired=false,S=null,tok=0,drawQ=false;
+let gl=null,prog=null,U={},cv=null,gz=null,wired=false,S=null,tok=0,drawQ=false,lprog=null,LU={},lvao=null,lbuf=null,mode='3d';
+const LVS=`#version 300 es
+layout(location=0) in vec3 aPos;uniform mat4 uMVP;void main(){gl_Position=uMVP*vec4(aPos,1.0);}`;
+const LFS=`#version 300 es
+precision mediump float;uniform vec4 uColor;out vec4 o;void main(){o=uColor;}`;
 function shader(type,src){const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw new Error('shader: '+gl.getShaderInfoLog(s));return s;}
 function initGL(){
   cv=$('vcanvas');gz=$('vgiz');
@@ -23,6 +28,11 @@ function initGL(){
   prog=gl.createProgram();gl.attachShader(prog,shader(gl.VERTEX_SHADER,VS));gl.attachShader(prog,shader(gl.FRAGMENT_SHADER,FS));gl.linkProgram(prog);
   if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw new Error('link: '+gl.getProgramInfoLog(prog));
   U={mvp:gl.getUniformLocation(prog,'uMVP'),rot:gl.getUniformLocation(prog,'uRot'),col:gl.getUniformLocation(prog,'uColor')};
+  lprog=gl.createProgram();gl.attachShader(lprog,shader(gl.VERTEX_SHADER,LVS));gl.attachShader(lprog,shader(gl.FRAGMENT_SHADER,LFS));gl.linkProgram(lprog);
+  if(!gl.getProgramParameter(lprog,gl.LINK_STATUS))throw new Error('link: '+gl.getProgramInfoLog(lprog));
+  LU={mvp:gl.getUniformLocation(lprog,'uMVP'),col:gl.getUniformLocation(lprog,'uColor')};
+  lvao=gl.createVertexArray();gl.bindVertexArray(lvao);lbuf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,lbuf);
+  gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(6),gl.DYNAMIC_DRAW);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,0,0);gl.bindVertexArray(null);
 }
 function upload(m,c){
   const p=new Float32Array(m.pos.length);for(let i=0;i<p.length;i++)p[i]=m.pos[i]-c[i%3];
@@ -37,7 +47,7 @@ function freeMeshes(){if(!S||!gl)return;for(const k of['skin','bone']){const m=S
 const requestDraw=()=>{if(!drawQ){drawQ=true;requestAnimationFrame(draw);}};
 function drawMesh(it){gl.uniform4f(U.col,it.color[0],it.color[1],it.color[2],it.alpha);gl.bindVertexArray(it.m.vao);gl.drawElements(gl.TRIANGLES,it.m.n,gl.UNSIGNED_INT,0);}
 function draw(){
-  drawQ=false;if(!S||!gl||$('viewer').hidden)return;
+  drawQ=false;if(!S||!gl||$('viewer').hidden||$('vwrap').hidden)return;
   const dpr=Math.min(window.devicePixelRatio||1,2),w=Math.max(1,Math.round(cv.clientWidth*dpr)),h=Math.max(1,Math.round(cv.clientHeight*dpr));
   if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h;}
   gl.viewport(0,0,w,h);gl.clearColor(0.043,0.07,0.125,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
@@ -53,6 +63,13 @@ function draw(){
     const tr=items.filter(i=>i.alpha<0.99);
     if(tr.length){gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);gl.enable(gl.CULL_FACE);gl.cullFace(gl.BACK);for(const it of tr)drawMesh(it);gl.depthMask(true);gl.disable(gl.BLEND);gl.disable(gl.CULL_FACE);}
     gl.bindVertexArray(null);
+    const p=$('xh-on').checked&&S.center?getPoint():null;
+    if(p){
+      gl.useProgram(lprog);gl.uniformMatrix4fv(LU.mvp,false,new Float32Array(M));gl.disable(gl.DEPTH_TEST);gl.bindVertexArray(lvao);
+      const L=S.radius*0.45,q=[p[0]-S.center[0],p[1]-S.center[1],p[2]-S.center[2]],cols=[[1,0.35,0.35,1],[0.35,1,0.35,1],[0.4,0.65,1,1]];
+      for(let a=0;a<3;a++){const w=new Float32Array([q[0],q[1],q[2],q[0],q[1],q[2]]);w[a]-=L;w[3+a]+=L;gl.bindBuffer(gl.ARRAY_BUFFER,lbuf);gl.bufferData(gl.ARRAY_BUFFER,w,gl.DYNAMIC_DRAW);gl.uniform4fv(LU.col,cols[a]);gl.drawArrays(gl.LINES,0,2);}
+      gl.bindVertexArray(null);gl.enable(gl.DEPTH_TEST);
+    }
   }
   gizmo();
 }
@@ -83,7 +100,7 @@ async function build(){
     const mn=[1e9,1e9,1e9],mx=[-1e9,-1e9,-1e9];let any=false;
     for(const k in res){const b=res[k].bbox;if(!b)continue;any=true;for(let i=0;i<3;i++){mn[i]=Math.min(mn[i],b.min[i]);mx[i]=Math.max(mx[i],b.max[i]);}}
     if(!any){stat('No surface found at these thresholds.');return;}
-    const c=[0,1,2].map(i=>(mn[i]+mx[i])/2);
+    const c=[0,1,2].map(i=>(mn[i]+mx[i])/2);S.center=c;
     S.radius=Math.hypot(mx[0]-mn[0],mx[1]-mn[1],mx[2]-mn[2])/2;
     S.dist=S.radius/Math.tan(FOV/2)*1.15;S.pan=[0,0];
     for(const k in res)if(res[k].nt)S.mesh[k]=upload(res[k],c);
@@ -94,9 +111,16 @@ async function build(){
   }catch(e){if(e.message!=='cancelled')stat('Error: '+(e.message||e));}
   $('vrebuild').disabled=false;
 }
+function setMode(m){
+  mode=m;$('vwrap').hidden=$('vpanel').hidden=m!=='3d';$('slwrap').hidden=$('slpanel').hidden=m==='3d';
+  $('vmode').textContent=m==='3d'?'Slices':'3D';
+  if(m==='3d')requestDraw();else requestAnimationFrame(renderSlices);
+}
 function wire(){
   if(wired)return;wired=true;
   $('vclose').onclick=()=>{$('viewer').hidden=true;};
+  $('vmode').onclick=()=>setMode(mode==='3d'?'slices':'3d');
+  $('xh-on').oninput=requestDraw;
   for(const b of document.querySelectorAll('#vpresets button'))b.onclick=()=>{if(!S)return;S.R=presetR(b.dataset.v);S.pan=[0,0];if(S.radius)S.dist=S.radius/Math.tan(FOV/2)*1.15;requestDraw();};
   for(const id of['sk-on','sk-op','bo-on','bo-op'])$(id).oninput=requestDraw;
   $('vrebuild').onclick=()=>{if(S)build();};
@@ -130,6 +154,7 @@ export async function openViewer(skinVol,boneVol){
     S={vols:{skin:skinVol,bone:boneVol},mesh:{},R:presetR('anterior'),pan:[0,0],dist:1,radius:0};
     $('sk-on').disabled=$('sk-op').disabled=$('sk-hu').disabled=$('sk-keep').disabled=!skinVol;
     $('bo-on').disabled=$('bo-op').disabled=$('bo-hu').disabled=$('bo-in').disabled=!boneVol;
+    initSlices(S.vols);setMode('3d');
     requestDraw();
     await build();
   }catch(e){stat('Error: '+(e.message||e));}
@@ -137,6 +162,6 @@ export async function openViewer(skinVol,boneVol){
 export function disposeViewer(){
   tok++;
   if(S&&gl)freeMeshes();
-  S=null;
+  S=null;clearSlices();
   const v=$('viewer');if(v)v.hidden=true;
 }
