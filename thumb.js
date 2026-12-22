@@ -1,12 +1,11 @@
+import{getPixels,DECODABLE}from'./pixels.js';
 export async function drawThumb(series,canvas){
   const ctx=canvas.getContext('2d'),S=canvas.width;
   const none=t=>{ctx.fillStyle='#101a2e';ctx.fillRect(0,0,S,S);ctx.fillStyle='#8fa3bf';ctx.font='11px sans-serif';ctx.fillText(t,6,S/2);};
   const sl=series.slices[series.slices.length>>1],h=sl.h;
-  if(h.compressed||h.samples!==1||(h.frames||1)>1||![8,16].includes(h.bitsAllocated))return none('no preview');
+  if((h.compressed&&!DECODABLE.has(h.transferSyntax))||h.samples!==1||(h.frames||1)>1||![8,16].includes(h.bitsAllocated))return none('no preview');
   try{
-    const buf=await sl.entry.full(),bytes=h.bitsAllocated/8,cnt=h.rows*h.cols;
-    const raw=buf.slice(h.pixelOffset,h.pixelOffset+cnt*bytes);
-    const a=bytes===1?new Uint8Array(raw):(h.pixelRep?new Int16Array(raw):new Uint16Array(raw));
+    const buf=await sl.entry.full(),cnt=h.rows*h.cols,a=getPixels(buf,h);
     const sc=h.slope||1,ic=h.intercept||0;
     let wc=h.wc&&h.wc[0],ww=h.ww&&h.ww[0];
     if(!(ww>0)){if(series.modality==='CT'){wc=40;ww=400;}else{let mn=1e9,mx=-1e9;for(let i=0;i<cnt;i+=7){mn=Math.min(mn,a[i]);mx=Math.max(mx,a[i]);}wc=(mn+mx)/2;ww=Math.max(1,mx-mn);}}

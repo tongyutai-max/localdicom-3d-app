@@ -1,3 +1,4 @@
+import{getPixels}from'./pixels.js';
 export const QUALITY={low:[192,8e6],med:[320,32e6],high:[512,1e8]};
 const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
 const tick=()=>new Promise(r=>setTimeout(r,0));
@@ -12,10 +13,7 @@ function plan(rows,cols,sx,sy,step,extent,maxDim,maxVox){
   throw new Error('series too large for this quality setting');
 }
 async function decode(sl,f,nx,ny){
-  const h=sl.h,buf=await sl.entry.full(),B=h.bitsAllocated/8,cnt=h.rows*h.cols;
-  if(buf.byteLength<h.pixelOffset+cnt*B)throw new Error('truncated pixel data');
-  const raw=buf.slice(h.pixelOffset,h.pixelOffset+cnt*B);
-  const a=B===1?new Uint8Array(raw):(h.pixelRep?new Int16Array(raw):new Uint16Array(raw));
+  const h=sl.h,buf=await sl.entry.full(),a=getPixels(buf,h);
   const sc=h.slope||1,ic=h.intercept||0,out=new Int16Array(nx*ny);
   for(let j=0;j<ny;j++){
     const y0=j*f,y1=Math.min(y0+f,h.rows);
@@ -30,7 +28,7 @@ async function decode(sl,f,nx,ny){
 }
 export async function buildVolume(series,{quality='med',maxDim,maxVox,onProgress=()=>{},cancelled=()=>false}={}){
   if(!series.zrange)throw new Error('series has no position data');
-  if(series.compressed)throw new Error('compressed series: decoder not available yet');
+  if(series.compressed)throw new Error('unsupported compression: decoder not available');
   if(series.multiframe)throw new Error('multi-frame series not supported yet');
   const h0=series.slices[0].h;
   if(h0.samples!==1||![8,16].includes(h0.bitsAllocated))throw new Error('only single-channel 8/16-bit images supported');

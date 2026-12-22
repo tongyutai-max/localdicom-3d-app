@@ -2,7 +2,7 @@ import{fromFiles,fromZip,scanEntries}from'./scan.js';
 import{autoPick}from'./series.js';
 import{drawThumb}from'./thumb.js';
 import{setupVolumeUI,clearVolumes}from'./volui.js';
-const VERSION='0.2.0',$=id=>document.getElementById(id);
+const VERSION='0.3.0',$=id=>document.getElementById(id);
 const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e;};
 let st=null,stop=false,hadCtl=!!(navigator.serviceWorker&&navigator.serviceWorker.controller);
 $('ver').textContent='v'+VERSION;
@@ -52,7 +52,7 @@ function render(){
     const b=el('div','info');
     b.append(el('div','t','#'+(s.num??s.id)+'  '+(s.desc||'(no description)')));
     b.append(el('div','m',[s.modality,s.orient,s.n+' slices',fmt(s.thick)+' mm thick'+(s.step?' / '+fmt(s.step)+' mm step':''),s.rows+'x'+s.cols,fmt(s.px)+' mm px'].join(' | ')));
-    b.append(el('div','m','Kernel: '+(s.kernel||'?')+' | Contrast: '+s.contrast+(s.bodyPart?' | '+s.bodyPart:'')));
+    b.append(el('div','m','Kernel: '+(s.kernel||'?')+' | Contrast: '+s.contrast+(s.bodyPart?' | '+s.bodyPart:'')+(s.codec?' | '+s.codec+' (decoded locally)':'')));
     if(s.zrange)b.append(el('div','m','Position range: '+fmt(s.zrange[0])+' to '+fmt(s.zrange[1])+' mm'));
     for(const f of s.flags)b.append(el('div','w','! '+f));
     const row=el('div','row');
