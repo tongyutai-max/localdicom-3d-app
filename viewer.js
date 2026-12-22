@@ -1,6 +1,7 @@
 import{extractSurface}from'./mesh.js';
 import{presetR,rotateR,persp,viewProj,rotColumnMajor,invert4,unproject}from'./cam.js';
-import{initSlices,renderSlices,getPoint,clearSlices,setOnChange,measLabel,getMeas,addMeasPoint,undoMeas,clearMeas,setToolExt,rayHit}from'./slices.js';
+import{sampleSpline}from'./spline.js';
+import{initSlices,renderSlices,getPoint,clearSlices,setOnChange,measLabel,getMeas,addMeasPoint,undoMeas,clearMeas,setToolExt,rayHit,finishSpline}from'./slices.js';
 const $=id=>document.getElementById(id);
 const FOV=35*Math.PI/180;
 const VS=`#version 300 es
@@ -91,8 +92,8 @@ function draw(){
     const strip=(pts,col,closed)=>{const q=pts.map(rel);if(closed)q.push(q[0]);const a=new Float32Array(q.length*3);q.forEach((p,i)=>{a[i*3]=p[0];a[i*3+1]=p[1];a[i*3+2]=p[2];});gl.bindBuffer(gl.ARRAY_BUFFER,lbuf);gl.bufferData(gl.ARRAY_BUFFER,a,gl.DYNAMIC_DRAW);gl.uniform4fv(LU.col,col);gl.drawArrays(gl.LINE_STRIP,0,q.length);};
     const mark=(p,col)=>{const q=rel(p),a=new Float32Array([q[0]-Lc,q[1],q[2],q[0]+Lc,q[1],q[2],q[0],q[1]-Lc,q[2],q[0],q[1]+Lc,q[2],q[0],q[1],q[2]-Lc,q[0],q[1],q[2]+Lc]);gl.bindBuffer(gl.ARRAY_BUFFER,lbuf);gl.bufferData(gl.ARRAY_BUFFER,a,gl.DYNAMIC_DRAW);gl.uniform4fv(LU.col,col);gl.drawArrays(gl.LINES,0,6);};
     const done=[0.22,0.88,1,1],pending=[1,0.7,0.28,1];
-    for(const m of mm.ms){if(m.t==='r')strip(m.pts,done,true);else{strip(m.pts,done,false);for(const p of m.pts)mark(p,done);}}
-    if(mm.pend.length){if(mm.pend.length>1)strip(mm.pend,pending,false);for(const p of mm.pend)mark(p,pending);}
+    for(const m of mm.ms){if(m.t==='r')strip(m.pts,done,true);else if(m.t==='s'){strip(sampleSpline(m.pts,!!m.closed),done,false);for(const p of m.pts)mark(p,done);}else{strip(m.pts,done,false);for(const p of m.pts)mark(p,done);}}
+    if(mm.pend.length){if(mm.pend.length>1)strip(mm.tool==='spline'?sampleSpline(mm.pend,false):mm.pend,pending,false);for(const p of mm.pend)mark(p,pending);}
     gl.bindVertexArray(null);gl.enable(gl.DEPTH_TEST);
   }
   gizmo();
@@ -158,7 +159,7 @@ function wire(){
   setOnChange(()=>{requestDraw();updLabel();});
   $('m3-on').oninput=()=>{if($('m3-on').checked)setToolExt($('m3-tool').value);updLabel();requestDraw();};
   $('m3-tool').onchange=()=>{setToolExt($('m3-tool').value);updLabel();};
-  $('m3-undo').onclick=undoMeas;$('m3-clear').onclick=clearMeas;
+  $('m3-undo').onclick=undoMeas;$('m3-clear').onclick=clearMeas;$('m3-finish').onclick=finishSpline;
   for(const b of document.querySelectorAll('#vpresets button'))b.onclick=()=>{if(!S)return;S.R=presetR(b.dataset.v);S.pan=[0,0];if(S.radius)S.dist=S.radius/Math.tan(FOV/2)*1.15;requestDraw();};
   for(const id of['sk-on','sk-op','bo-on','bo-op'])$(id).oninput=requestDraw;
   $('vrebuild').onclick=()=>{if(S)build();};

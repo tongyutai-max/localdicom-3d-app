@@ -2,7 +2,7 @@ import{fromFiles,fromZip,scanEntries}from'./scan.js';
 import{autoPick}from'./series.js';
 import{drawThumb}from'./thumb.js';
 import{setupVolumeUI,clearVolumes}from'./volui.js';
-const VERSION='0.7.0',$=id=>document.getElementById(id);
+const VERSION='0.8.0',$=id=>document.getElementById(id);
 const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e;};
 let st=null,stop=false,hadCtl=!!(navigator.serviceWorker&&navigator.serviceWorker.controller);
 $('ver').textContent='v'+VERSION;

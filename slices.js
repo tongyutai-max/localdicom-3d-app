@@ -1,3 +1,4 @@
+import{sampleSpline,curveLen}from'./spline.js';
 const $=id=>document.getElementById(id);
 const LB=[['R','L'],['A','P'],['I','S']];
 const lab=u=>{let a=0;for(let m=1;m<3;m++)if(Math.abs(u[m])>Math.abs(u[a]))a=m;return LB[a][u[a]>=0?1:0];};
@@ -16,7 +17,7 @@ export function angle3(a,b,c){const u=[a[0]-b[0],a[1]-b[1],a[2]-b[2]],w=[c[0]-b[
 export function roiStats(kind,v,P0,a0,a1,c0,c1){const info=planeInfo(kind,v,P0);let n=0,s=0,s2=0,mn=1e9,mx=-1e9;for(let c=c0;c<=c1;c++)for(let a=a0;a<=a1;a++){const h=info.get(a,c);n++;s+=h;s2+=h*h;if(h<mn)mn=h;if(h>mx)mx=h;}const mean=s/n;return{n,mean,sd:Math.sqrt(Math.max(0,s2/n-mean*mean)),min:mn,max:mx,area:n*info.pw*info.ph};}
 const roiBox=d=>({a0:Math.min(d.a,d.na),a1:Math.max(d.a,d.na),c0:Math.min(d.c,d.nc),c1:Math.max(d.c,d.nc)});
 const roiCorners=d=>{const b=roiBox(d);return[[b.a0-.5,b.c0-.5],[b.a1+.5,b.c0-.5],[b.a1+.5,b.c1+.5],[b.a0-.5,b.c1+.5]].map(q=>fromPlaneF(d.kind,vol,d.P0,q[0],q[1]));};
-function mtext(t,pts){if(t==='d'&&pts.length>=2)return[dist3(pts[0],pts[1]).toFixed(1)+' mm'];if(t==='a'&&pts.length>=3){const g=angle3(pts[0],pts[1],pts[2]);return isNaN(g)?null:[g.toFixed(1)+'\u00b0'];}return null;}
+function mtext(t,pts,closed){if(t==='d'&&pts.length>=2)return[dist3(pts[0],pts[1]).toFixed(1)+' mm'];if(t==='a'&&pts.length>=3){const g=angle3(pts[0],pts[1],pts[2]);return isNaN(g)?null:[g.toFixed(1)+'\u00b0'];}if(t==='s'&&pts.length>=2){const c=closed&&pts.length>=3;return[(c?'Perimeter ':'Length ')+curveLen(sampleSpline(pts,c)).toFixed(1)+' mm'];}return null;}
 export function samp(v,x,y,z){
   const nx=v.dims[0],ny=v.dims[1],nz=v.dims[2];x=Math.min(nx-1,Math.max(0,x));y=Math.min(ny-1,Math.max(0,y));z=Math.min(nz-1,Math.max(0,z));
   const i=Math.min(nx-2,Math.floor(x)),j=Math.min(ny-2,Math.floor(y)),k=Math.min(nz-2,Math.floor(z)),fx=x-i,fy=y-j,fz=z-k,D=v.data,o=(k*ny+j)*nx+i,sy=nx,sz=nx*ny;
@@ -32,35 +33,54 @@ export function rayHit(v,o,d,thr){
   for(let t=t0;t<=t1;t+=step){if(at(t)>=thr){if(t===t0)return t;let l=t-step,h=t;for(let n=0;n<14;n++){const mid=(l+h)/2;if(at(mid)>=thr)h=mid;else l=mid;}return h;}}
   return null;
 }
-const mname=m=>m.t==='d'?'Distance '+m.text[0]:m.t==='a'?'Angle '+m.text[0]:'ROI '+m.kind+' '+m.text.join(' | ');
+const mname=m=>m.t==='d'?'Distance '+m.text[0]:m.t==='a'?'Angle '+m.text[0]:m.t==='s'?'Spline '+m.text[0]:'ROI '+m.kind+' '+m.text.join(' | ');
 function updList(){const e=$('mlist');if(!e)return;e.hidden=!ms.length;e.textContent=ms.length?'Approximate, not for diagnostic use\n'+ms.map((m,i)=>(i+1)+'. '+mname(m)).join('\n'):'';}
-export function measLabel(){const last=ms.length?mname(ms[ms.length-1]):'',h=(tool==='dist'||tool==='angle')&&pend.length?'Next: point '+(pend.length+1)+' of '+(tool==='angle'?3:2):'';return[last,h].filter(Boolean).join('\n');}
-export const getMeas=()=>({ms,pend});
-function commitPoint(p){if(!vol)return;pend.push(p);P=p.slice();const t=tool==='angle'?'a':'d';if(pend.length>=(t==='a'?3:2)){ms.push({t,pts:pend.slice(),text:mtext(t,pend)});pend=[];}updList();renderSlices();}
+export function measLabel(){const last=ms.length?mname(ms[ms.length-1]):'';let h='';if(tool==='dist'||tool==='angle')h=pend.length?'Next: point '+(pend.length+1)+' of '+(tool==='angle'?3:2):'';else if(tool==='spline')h=pend.length?'Spline: '+pend.length+' points, tap Finish when done'+(pend.length>=2?'\n'+mtext('s',pend,false)[0]+' so far':''):'Spline: place points, then tap Finish';return[last,h].filter(Boolean).join('\n');}
+export const getMeas=()=>({ms,pend,tool});
+function commitPoint(p){if(!vol)return;pend.push(p);P=p.slice();if(tool!=='spline'){const t=tool==='angle'?'a':'d';if(pend.length>=(t==='a'?3:2)){ms.push({t,pts:pend.slice(),text:mtext(t,pend)});pend=[];}}updList();renderSlices();}
+export function finishSpline(){
+  if(tool!=='spline'||pend.length<2)return;
+  const cb=$('m3-closed'),closed=!!(cb&&cb.checked)&&pend.length>=3;
+  ms.push({t:'s',pts:pend.slice(),closed,text:mtext('s',pend,closed)});pend=[];cur=null;updList();renderSlices();
+}
 function setTool(t){tool=t;pend=[];cur=null;drag=null;for(const b of document.querySelectorAll('#mtools button[data-tool]'))b.classList.toggle('on',b.dataset.tool===t);renderSlices();}
 export const setToolExt=setTool;
-export function addMeasPoint(p,def){if(tool!=='dist'&&tool!=='angle')setTool(def||'dist');commitPoint(p);}
+export function addMeasPoint(p,def){if(tool!=='dist'&&tool!=='angle'&&tool!=='spline')setTool(def||'dist');commitPoint(p);}
 export function undoMeas(){if(pend.length)pend.pop();else ms.pop();cur=null;updList();renderSlices();}
 export function clearMeas(){ms=[];pend=[];cur=null;drag=null;updList();renderSlices();}
-function hint(){return tool==='dist'?'Distance: point '+(pend.length+1)+' of 2 (drag to aim, release to place)':tool==='angle'?'Angle: point '+(pend.length+1)+' of 3, point 2 is the vertex (drag to aim, release to place)':tool==='roi'?'ROI: drag a rectangle on any slice':'';}
+function hint(){return tool==='dist'?'Distance: point '+(pend.length+1)+' of 2 (drag to aim, release to place)':tool==='angle'?'Angle: point '+(pend.length+1)+' of 3, point 2 is the vertex (drag to aim, release to place)':tool==='spline'?'Spline: point '+(pend.length+1)+' (drag to aim, release to place), then Finish':tool==='roi'?'ROI: drag a rectangle on any slice':'';}
+function lbl(ctx,text,ax,ay,W,H){
+  ctx.save();ctx.font='11px sans-serif';ctx.textAlign='left';ctx.textBaseline='alphabetic';ctx.lineJoin='round';
+  const wmax=Math.max(...text.map(t=>ctx.measureText(t).width));
+  const tx=Math.min(Math.max(2,ax+6),Math.max(2,W-wmax-2)),ty=Math.min(Math.max(12,ay-6),H-4-(text.length-1)*13);
+  text.forEach((t,i)=>{ctx.lineWidth=3;ctx.strokeStyle='rgba(0,0,0,0.85)';ctx.strokeText(t,tx,ty+i*13);ctx.fillStyle='#fff';ctx.fillText(t,tx,ty+i*13);});
+  ctx.restore();
+}
 function drawMeas(ctx,kind,info,s,ox,oy,W,H){
   const ix=ijk(vol,P),cn=kind==='axial'?ix[2]:kind==='coronal'?ix[1]:ix[0],items=ms.slice();
-  if((tool==='dist'||tool==='angle')&&(pend.length||cur)){const t=tool==='angle'?'a':'d',pts=pend.concat(cur?[cur]:[]);items.push({t,pts,text:mtext(t,pts),pre:true});}
+  if((tool==='dist'||tool==='angle'||tool==='spline')&&(pend.length||cur)){const t=tool==='angle'?'a':tool==='spline'?'s':'d',pts=pend.concat(cur?[cur]:[]);items.push({t,pts,closed:false,text:mtext(t,pts,false),pre:true});}
   if(tool==='roi'&&drag)items.push({t:'r',pts:roiCorners(drag),text:null,pre:true});
+  const toXY=p=>{const q=proj(kind,vol,p);return{x:ox+(q.a+0.5)*info.pw*s,y:oy+(q.b+0.5)*info.ph*s,n:q.n};};
   for(const m of items){
-    const pr=m.pts.map(p=>{const q=proj(kind,vol,p);return{x:ox+(q.a+0.5)*info.pw*s,y:oy+(q.b+0.5)*info.ph*s,n:q.n};});
-    const on=pr.every(q=>Math.abs(q.n-cn)<=0.5001),col=m.pre?'#ffb347':'#38e1ff';
+    const pr=m.pts.map(toXY),col=m.pre?'#ffb347':'#38e1ff';
+    if(m.t==='s'){
+      const cr=sampleSpline(m.pts,!!m.closed).map(toXY);
+      ctx.save();ctx.strokeStyle=col;ctx.fillStyle=col;ctx.lineWidth=1.5;
+      for(let i=1;i<cr.length;i++){const a=cr[i-1],b=cr[i],o2=Math.abs(a.n-cn)<=0.5001&&Math.abs(b.n-cn)<=0.5001;ctx.globalAlpha=o2?1:0.3;ctx.setLineDash(o2?[]:[3,3]);ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();}
+      ctx.setLineDash([]);let hit=null;
+      for(const q of pr){const o2=Math.abs(q.n-cn)<=0.5001;ctx.globalAlpha=o2?1:0.35;ctx.beginPath();ctx.arc(q.x,q.y,3,0,6.2832);ctx.fill();if(o2&&!hit)hit=q;}
+      ctx.restore();
+      if(hit&&m.text)lbl(ctx,m.text,hit.x,hit.y,W,H);
+      continue;
+    }
+    const on=pr.every(q=>Math.abs(q.n-cn)<=0.5001);
     ctx.save();ctx.globalAlpha=on?1:0.4;ctx.setLineDash(on?[]:[4,3]);ctx.strokeStyle=col;ctx.fillStyle=col;ctx.lineWidth=1.5;
     ctx.beginPath();pr.forEach((q,i)=>i?ctx.lineTo(q.x,q.y):ctx.moveTo(q.x,q.y));if(m.t==='r')ctx.closePath();ctx.stroke();
     if(m.t!=='r')for(const q of pr){ctx.beginPath();ctx.arc(q.x,q.y,3,0,6.2832);ctx.fill();}
     ctx.restore();
     if(on&&m.text){
-      ctx.save();ctx.font='11px sans-serif';ctx.textAlign='left';ctx.textBaseline='alphabetic';ctx.lineJoin='round';
-      const wmax=Math.max(...m.text.map(t=>ctx.measureText(t).width));
       let ax,ay;if(m.t==='d'){ax=(pr[0].x+pr[1].x)/2;ay=(pr[0].y+pr[1].y)/2;}else if(m.t==='a'){ax=pr[1].x;ay=pr[1].y;}else{ax=Math.min(...pr.map(q=>q.x));ay=Math.max(...pr.map(q=>q.y))+12;}
-      const tx=Math.min(Math.max(2,ax+6),Math.max(2,W-wmax-2)),ty=Math.min(Math.max(12,ay-6),H-4-(m.text.length-1)*13);
-      m.text.forEach((t,i)=>{ctx.lineWidth=3;ctx.strokeStyle='rgba(0,0,0,0.85)';ctx.strokeText(t,tx,ty+i*13);ctx.fillStyle='#fff';ctx.fillText(t,tx,ty+i*13);});
-      ctx.restore();
+      lbl(ctx,m.text,ax,ay,W,H);
     }
   }
 }
@@ -156,6 +176,7 @@ function wire(){
   for(const b of document.querySelectorAll('#mtools button[data-tool]'))b.onclick=()=>setTool(b.dataset.tool);
   $('m-undo').onclick=undoMeas;
   $('m-clear').onclick=clearMeas;
+  $('m-finish').onclick=finishSpline;
   $('sl-vol').onchange=()=>{setActive($('sl-vol').value);renderSlices();};
   addEventListener('resize',renderSlices);
   upd();
