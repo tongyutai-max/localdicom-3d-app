@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; worker-src 'self' blob:; base-uri 'none'; form-action 'none'">
+<meta name="theme-color" content="#0b1220">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./icon.svg" type="image/svg+xml">
+<title>LocalDICOM-3D</title>
+<style>
+:root{color-scheme:dark}
+body{margin:0;padding:env(safe-area-inset-top) 16px env(safe-area-inset-bottom);font:16px -apple-system,system-ui,sans-serif;background:#0b1220;color:#e6edf7}
+h1{font-size:22px;margin:20px 0 4px}
+.sub{color:#8fa3bf;font-size:13px;margin-bottom:16px}
+.warn{background:#3a2a10;border:1px solid #7a5a1a;border-radius:8px;padding:8px 10px;font-size:13px;margin-bottom:16px}
+label.btn{display:block;text-align:center;background:#2f6fed;border-radius:10px;padding:14px;margin:10px 0;font-weight:600}
+label.btn.alt{background:#1e2a44}
+input[type=file]{display:none}
+#out{white-space:pre-wrap;font:13px ui-monospace,monospace;background:#101a2e;border-radius:8px;padding:10px;margin-top:14px;min-height:60px}
+.badges{font-size:12px;color:#8fa3bf;margin-top:18px}
+</style>
+</head>
+<body>
+<h1>LocalDICOM-3D</h1>
+<div class="sub">All processing stays on this device.</div>
+<div class="warn">Not for diagnostic use. Research and education only.</div>
+<label class="btn">Open folder<input id="folder" type="file" webkitdirectory multiple></label>
+<label class="btn alt">Open ZIP<input id="zip" type="file" accept=".zip,application/zip"></label>
+<div id="out">Waiting for input.</div>
+<div class="badges"><span id="ver"></span> | <span id="net"></span> | <span id="sw"></span></div>
+<script src="./main.js" type="module"></script>
+</body>
+</html>
