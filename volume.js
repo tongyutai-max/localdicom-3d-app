@@ -76,7 +76,7 @@ export async function buildVolume(series,{quality='med',maxDim,maxVox,onProgress
   }else if(R)notes.push('already in patient axes (L,P,S)');
   else notes.push('oblique acquisition: shown in stored planes, not reoriented');
   vol.mb=+(vol.data.byteLength/1048576).toFixed(1);
-  notes.push('volume code v0.3.1');
+  notes.push('volume code v0.4.0');
   return vol;
 }
 

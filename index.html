@@ -26,6 +26,13 @@ input[type=file]{display:none}
 .m{font-size:12px;color:#8fa3bf;margin-top:2px;word-break:break-word}.w{font-size:12px;color:#f0b955;margin-top:2px}.f{font:11px ui-monospace,monospace;color:#6f819d;word-break:break-all}
 .row{display:flex;gap:6px;margin-top:6px}.row button{flex:1;background:#1e2a44;color:#e6edf7;border:1px solid #2c3d63;border-radius:8px;padding:8px;font-size:13px}.row button.on{background:#2f6fed;border-color:#2f6fed}
 #q{width:100%;padding:8px;border-radius:8px;background:#1e2a44;color:#e6edf7;border:1px solid #2c3d63;font-size:14px}.vrow{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 10px}.vrow canvas{background:#000;border-radius:4px}
+#viewer{position:fixed;inset:0;z-index:50;background:#0b1220;display:flex;flex-direction:column}#viewer[hidden]{display:none}
+#vbar{display:flex;align-items:center;gap:10px;padding:calc(env(safe-area-inset-top) + 6px) 12px 6px}#vbar b{font-size:15px}#vstat{flex:1;font-size:12px;color:#8fa3bf}#vbar button{background:#1e2a44;color:#e6edf7;border:1px solid #2c3d63;border-radius:8px;padding:8px 14px;font-size:14px}
+#vwrap{flex:1;position:relative;min-height:0}#vcanvas{width:100%;height:100%;display:block;touch-action:none}#vgiz{position:absolute;left:8px;top:8px;width:110px;height:110px;pointer-events:none}
+#vpanel{padding:8px 12px calc(env(safe-area-inset-bottom) + 10px);background:#101a2e;font-size:13px}
+#vpresets{display:flex;gap:6px;margin-bottom:8px}#vpresets button{flex:1;background:#1e2a44;color:#e6edf7;border:1px solid #2c3d63;border-radius:8px;padding:9px 0;font-size:13px}
+.vctl{display:flex;align-items:center;gap:8px;margin:5px 0}.vctl label{width:62px}.vctl input[type=range]{flex:1}.vctl input[type=number]{width:62px;padding:5px;border-radius:6px;background:#1e2a44;color:#e6edf7;border:1px solid #2c3d63}
+#vrebuild{background:#2f6fed;color:#fff;border:0;border-radius:8px;padding:9px 14px;font-size:14px;margin-top:4px}
 details{margin:12px 0;font-size:13px}.badges{font-size:12px;color:#8fa3bf;margin:18px 0}
 #upd{background:#1f7a4a;color:#fff;border:0;border-radius:8px;padding:8px 12px;margin-bottom:8px}
 </style>
@@ -48,11 +55,21 @@ details{margin:12px 0;font-size:13px}.badges{font-size:12px;color:#8fa3bf;margin
 <div id="vol"><div class="m">M2: build the volume from the selected skin/bone series (3D view comes in M3).</div>
 <select id="q"><option value="low">Low (192)</option><option value="med" selected>Medium (320)</option><option value="high">High (512, may crash)</option></select>
 <button class="big" id="build">Build volume from selected series</button>
+<button class="big" id="open3d" hidden>Open 3D view</button>
 <div id="vout" class="m"></div><input type="range" id="pos" min="0" max="100" value="50" hidden style="width:100%"><div id="views"></div></div>
 <details><summary>Skipped files</summary><div id="skipped"></div></details>
 <button class="big alt" id="close">Close study (clear memory)</button>
 </div>
 <div class="badges"><span id="ver"></span> | <span id="net"></span> | <span id="sw"></span></div>
+<div id="viewer" hidden>
+<div id="vbar"><b>3D view</b><span id="vstat"></span><button id="vclose">Close</button></div>
+<div id="vwrap"><canvas id="vcanvas"></canvas><canvas id="vgiz" width="110" height="110"></canvas></div>
+<div id="vpanel">
+<div id="vpresets"><button data-v="anterior">Ant</button><button data-v="posterior">Post</button><button data-v="left">Left</button><button data-v="right">Right</button><button data-v="superior">Sup</button><button data-v="inferior">Inf</button></div>
+<div class="vctl"><label><input type="checkbox" id="sk-on" checked> Skin</label><input type="range" id="sk-op" min="5" max="100" value="40"><input type="number" id="sk-hu" value="-300" step="25" title="HU threshold"></div>
+<div class="vctl"><label><input type="checkbox" id="bo-on" checked> Bone</label><input type="range" id="bo-op" min="5" max="100" value="100"><input type="number" id="bo-hu" value="300" step="25" title="HU threshold"></div>
+<div class="vctl"><label><input type="checkbox" id="sk-keep" checked> Skin: largest piece only</label><button id="vrebuild">Rebuild surfaces</button></div>
+</div></div>
 <script src="./main.js" type="module"></script>
 </body>
 </html>

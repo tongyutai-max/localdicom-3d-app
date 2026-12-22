@@ -1,10 +1,11 @@
 import{buildVolume}from'./volume.js';
+import{openViewer,disposeViewer}from'./viewer.js';
 const $=id=>document.getElementById(id);
 const LAB=[['R','L'],['A','P'],['I','S']];
 const lab=v=>{let a=0;for(let m=1;m<3;m++)if(Math.abs(v[m])>Math.abs(v[a]))a=m;return LAB[a][v[a]>=0?1:0];};
 let vols=null,busy=false;
 const msg=t=>{$('vout').textContent=t;};
-export function clearVolumes(){vols=null;$('views').replaceChildren();$('vout').textContent='';$('pos').hidden=true;}
+export function clearVolumes(){disposeViewer();$('open3d').hidden=true;vols=null;$('views').replaceChildren();$('vout').textContent='';$('pos').hidden=true;}
 function plane(vol,kind,f){
   const[nx,ny,nz]=vol.dims,[sx,sy,sz]=vol.spacing,D=vol.data,A=vol.axes;
   let w,h,pw,ph,get,hl,vl,down;
@@ -36,17 +37,19 @@ export function setupVolumeUI(getSt){
   $('build').onclick=async()=>{
     if(busy)return;const st=getSt(),sel=st.sel;
     if(sel.skin==null&&sel.bone==null){msg('Pick a skin or bone series first.');return;}
-    busy=true;$('build').disabled=true;vols=null;$('views').replaceChildren();
+    busy=true;$('build').disabled=true;$('open3d').hidden=true;vols=null;$('views').replaceChildren();
     try{
       const ids=[...new Set([sel.skin,sel.bone].filter(x=>x!=null))],out=[];
       for(const id of ids){
         const s=st.r.series[id],t0=performance.now();
         const v=await buildVolume(s,{quality:$('q').value,onProgress:(d,t)=>msg('Series #'+(s.num??id)+': slice '+d+' / '+t)});
-        const roles=['skin','bone'].filter(r=>sel[r]===id).join('+');
-        out.push({v,title:roles+' <- #'+(s.num??id)+' '+(s.desc||'')+' | '+v.dims.join('x')+' voxels | '+v.spacing.map(x=>x.toFixed(2)).join('x')+' mm | '+v.mb+' MB | HU '+v.huRange.join('..')+' | '+((performance.now()-t0)/1000).toFixed(1)+' s'+(v.notes.length?' | '+v.notes.join('; '):'')});
+        const rl=['skin','bone'].filter(r=>sel[r]===id),roles=rl.join('+');
+        out.push({v,rl,title:roles+' <- #'+(s.num??id)+' '+(s.desc||'')+' | '+v.dims.join('x')+' voxels | '+v.spacing.map(x=>x.toFixed(2)).join('x')+' mm | '+v.mb+' MB | HU '+v.huRange.join('..')+' | '+((performance.now()-t0)/1000).toFixed(1)+' s'+(v.notes.length?' | '+v.notes.join('; '):'')});
       }
       vols=out;msg('Volume ready. Check the letters: they show the patient direction in which each image axis increases.');
       $('pos').hidden=false;redraw();
+      const sv=out.find(e=>e.rl.includes('skin')),bv=out.find(e=>e.rl.includes('bone'));
+      $('open3d').hidden=false;$('open3d').onclick=()=>openViewer(sv?sv.v:null,bv?bv.v:null);
     }catch(e){msg('Error: '+(e.message||e));}
     busy=false;$('build').disabled=false;
   };
