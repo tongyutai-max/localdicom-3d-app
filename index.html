@@ -29,9 +29,10 @@ input[type=file]{display:none}
 #viewer{position:fixed;inset:0;z-index:50;background:#0b1220;display:flex;flex-direction:column}#viewer[hidden]{display:none}#slwrap[hidden]{display:none}
 #vbar{display:flex;align-items:center;gap:10px;padding:calc(env(safe-area-inset-top) + 6px) 12px 6px}#vbar b{font-size:15px}#vstat{flex:1;font-size:12px;color:#8fa3bf}#vbar button{background:#1e2a44;color:#e6edf7;border:1px solid #2c3d63;border-radius:8px;padding:8px 14px;font-size:14px}
 #slwrap{flex:1;min-height:0;display:flex;flex-direction:column}#slwrap[hidden]{display:none}#slgrid{flex:1;min-height:0;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:3px}.slc{position:relative;min-width:0;min-height:0;background:#000}.slc canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
-#sl-info{padding:4px 10px;font:11px ui-monospace,monospace;color:#c9d6ea}#cell3d{overflow:hidden}#vwrap.incell{position:absolute;inset:0;flex:none}#vwrap.incell #vgiz{width:56px;height:56px;left:2px;top:2px}
+#sl-info{white-space:pre-line;padding:4px 10px;font:11px ui-monospace,monospace;color:#c9d6ea}#cell3d{overflow:hidden}#vwrap.incell{position:absolute;inset:0;flex:none}#vwrap.incell #vgiz{width:56px;height:56px;left:2px;top:2px}
 #vexpand{position:absolute;right:4px;top:4px;z-index:3;background:rgba(30,42,68,.85);color:#e6edf7;border:1px solid #2c3d63;border-radius:6px;padding:4px 8px;font-size:11px}
 #d3{margin-top:6px}#d3 summary{font-size:13px;padding:6px 0}#d3body{max-height:34vh;overflow:auto}#d3body #vpanel{padding:0;background:none}#slpanel{padding:8px 12px calc(env(safe-area-inset-bottom) + 10px);background:#101a2e;font-size:13px}#slpanel[hidden]{display:none}
+#mtools{display:flex;gap:4px;margin:6px 0}#mtools button{flex:1;background:#1e2a44;color:#e6edf7;border:1px solid #2c3d63;border-radius:8px;padding:8px 0;font-size:11px}#mtools button.on{background:#2f6fed;border-color:#2f6fed}#mlist{font:11px ui-monospace,monospace;color:#c9d6ea;white-space:pre-wrap;max-height:48px;overflow:auto}#mlist[hidden]{display:none}
 #slpresets{display:flex;gap:6px;margin-bottom:8px}#slpresets button{flex:1;background:#1e2a44;color:#e6edf7;border:1px solid #2c3d63;border-radius:8px;padding:8px 0;font-size:12px}#sl-vol{background:#1e2a44;color:#e6edf7;border:1px solid #2c3d63;border-radius:8px;padding:6px}
 #vwrap{flex:1;position:relative;min-height:0}#vcanvas{width:100%;height:100%;display:block;touch-action:none}#vgiz{position:absolute;left:8px;top:8px;width:110px;height:110px;pointer-events:none}
 #vpanel{padding:8px 12px calc(env(safe-area-inset-bottom) + 10px);background:#101a2e;font-size:13px}
@@ -74,6 +75,7 @@ details{margin:12px 0;font-size:13px}.badges{font-size:12px;color:#8fa3bf;margin
 <div id="slpresets"><button data-wl="300,1500">Default</button><button data-wl="400,1800">Bone</button><button data-wl="40,400">Soft</button><button data-wl="40,80">Brain</button><button data-wl="-600,1500">Lung</button></div>
 <div class="vctl"><label class="w">Level</label><input type="range" id="sl-c" min="-1000" max="2000" value="300"></div>
 <div class="vctl"><label class="w">Width</label><input type="range" id="sl-w" min="20" max="4000" value="1500"><span id="sl-wlv" class="m"></span></div>
+<div id="mtools"><button data-tool="nav" class="on">Nav</button><button data-tool="dist">Dist</button><button data-tool="angle">Angle</button><button data-tool="roi">ROI</button><button id="m-undo">Undo</button><button id="m-clear">Clear</button></div><div id="mlist" hidden></div>
 <div class="vctl"><select id="sl-vol" hidden></select></div>
 <details id="d3"><summary>3D controls</summary><div id="d3body"></div></details>
 </div>
