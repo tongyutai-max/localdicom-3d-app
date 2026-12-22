@@ -34,6 +34,8 @@ input[type=file]{display:none}
 #d3{margin-top:6px}#d3 summary{font-size:13px;padding:6px 0}#d3body{max-height:34vh;overflow:auto}#d3body #vpanel{padding:0;background:none}#slpanel{padding:8px 12px calc(env(safe-area-inset-bottom) + 10px);background:#101a2e;font-size:13px}#slpanel[hidden]{display:none}
 #mtools{display:flex;gap:4px;margin:6px 0}#mtools button{flex:1;background:#1e2a44;color:#e6edf7;border:1px solid #2c3d63;border-radius:8px;padding:8px 0;font-size:11px}#mtools button.on{background:#2f6fed;border-color:#2f6fed}#mlist{font:11px ui-monospace,monospace;color:#c9d6ea;white-space:pre-wrap;max-height:48px;overflow:auto}#mlist[hidden]{display:none}
 #slpresets{display:flex;gap:6px;margin-bottom:8px}#slpresets button{flex:1;background:#1e2a44;color:#e6edf7;border:1px solid #2c3d63;border-radius:8px;padding:8px 0;font-size:12px}#sl-vol{background:#1e2a44;color:#e6edf7;border:1px solid #2c3d63;border-radius:8px;padding:6px}
+#vlabel{position:absolute;left:6px;bottom:6px;max-width:92%;background:rgba(0,0,0,.6);color:#fff;font:12px ui-monospace,monospace;padding:3px 7px;border-radius:6px;white-space:pre-line;pointer-events:none}#vlabel[hidden]{display:none}#vwrap.incell #vlabel{font-size:10px;max-width:70%}
+#m3-tool{background:#1e2a44;color:#e6edf7;border:1px solid #2c3d63;border-radius:8px;padding:5px}#m3-undo,#m3-clear{background:#1e2a44;color:#e6edf7;border:1px solid #2c3d63;border-radius:8px;padding:8px 14px;font-size:13px}
 #vwrap{flex:1;position:relative;min-height:0}#vcanvas{width:100%;height:100%;display:block;touch-action:none}#vgiz{position:absolute;left:8px;top:8px;width:110px;height:110px;pointer-events:none}
 #vpanel{padding:8px 12px calc(env(safe-area-inset-bottom) + 10px);background:#101a2e;font-size:13px}
 #vpresets{display:flex;gap:6px;margin-bottom:8px}#vpresets button{flex:1;background:#1e2a44;color:#e6edf7;border:1px solid #2c3d63;border-radius:8px;padding:9px 0;font-size:13px}
@@ -69,7 +71,7 @@ details{margin:12px 0;font-size:13px}.badges{font-size:12px;color:#8fa3bf;margin
 <div class="badges"><span id="ver"></span> | <span id="net"></span> | <span id="sw"></span></div>
 <div id="viewer" hidden>
 <div id="vbar"><b>3D view</b><span id="vstat"></span><button id="vmode">Slices</button><button id="vclose">Close</button></div>
-<div id="vwrap"><canvas id="vcanvas"></canvas><canvas id="vgiz" width="110" height="110"></canvas></div>
+<div id="vwrap"><canvas id="vcanvas"></canvas><canvas id="vgiz" width="110" height="110"></canvas><div id="vlabel" hidden></div></div>
 <div id="slwrap" hidden><div id="slgrid"><div class="slc"><canvas id="sl-co"></canvas></div><div class="slc"><canvas id="sl-ax"></canvas></div><div class="slc"><canvas id="sl-sa"></canvas></div><div class="slc" id="cell3d"><button id="vexpand">Full 3D</button></div></div><div id="sl-info"></div></div>
 <div id="slpanel" hidden>
 <div id="slpresets"><button data-wl="300,1500">Default</button><button data-wl="400,1800">Bone</button><button data-wl="40,400">Soft</button><button data-wl="40,80">Brain</button><button data-wl="-600,1500">Lung</button></div>
@@ -85,6 +87,8 @@ details{margin:12px 0;font-size:13px}.badges{font-size:12px;color:#8fa3bf;margin
 <div class="vctl"><label class="w"><input type="checkbox" id="bo-on" checked> Bone</label><input type="range" id="bo-op" min="5" max="100" value="100"><input type="number" id="bo-hu" value="300" step="25" title="HU threshold"></div>
 <div class="vctl"><label><input type="checkbox" id="sk-keep" checked> Largest skin piece</label><label><input type="checkbox" id="bo-in" checked> Bone inside skin</label></div>
 <div class="vctl"><label><input type="checkbox" id="xh-on" checked> 3D crosshair</label></div>
+<div class="vctl"><label><input type="checkbox" id="m3-on"> Measure on surface (tap)</label><select id="m3-tool"><option value="dist">Distance</option><option value="angle">Angle</option></select></div>
+<div class="vctl"><button id="m3-undo">Undo</button><button id="m3-clear">Clear</button></div>
 <div class="vctl"><label>Smooth <input type="number" class="sm" id="sm" value="6" min="0" max="20"></label><button id="vrebuild">Rebuild surfaces</button></div>
 </div></div>
 <script src="./main.js" type="module"></script>

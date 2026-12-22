@@ -1,6 +1,6 @@
 import{extractSurface}from'./mesh.js';
-import{presetR,rotateR,persp,viewProj,rotColumnMajor}from'./cam.js';
-import{initSlices,renderSlices,getPoint,clearSlices}from'./slices.js';
+import{presetR,rotateR,persp,viewProj,rotColumnMajor,invert4,unproject}from'./cam.js';
+import{initSlices,renderSlices,getPoint,clearSlices,setOnChange,measLabel,getMeas,addMeasPoint,undoMeas,clearMeas,setToolExt,rayHit}from'./slices.js';
 const $=id=>document.getElementById(id);
 const FOV=35*Math.PI/180;
 const VS=`#version 300 es
@@ -44,6 +44,19 @@ function upload(m,c){
   return{vao,bufs:[b1,b2,b3],n:m.idx.length,nt:m.nt};
 }
 function freeMeshes(){if(!S||!gl)return;for(const k of['skin','bone']){const m=S.mesh[k];if(m){gl.deleteVertexArray(m.vao);m.bufs.forEach(b=>gl.deleteBuffer(b));}}S.mesh={};}
+const camM=(w,h)=>{const near=Math.max(S.dist-S.radius*1.6,S.dist*0.05),far=S.dist+S.radius*1.6;return viewProj(persp(FOV,w/h,near,far),S.R,S.dist,S.pan);};
+function pick3d(cx,cy){
+  if(!S||!S.radius||!S.center)return null;
+  const r=cv.getBoundingClientRect(),w=cv.clientWidth,h=cv.clientHeight;if(!w||!h)return null;
+  const inv=invert4(camM(w,h));if(!inv)return null;
+  const x=(cx-r.left)/w*2-1,y=1-(cy-r.top)/h*2,n=unproject(inv,x,y,-1),f=unproject(inv,x,y,1),c=S.center;
+  const o=[n[0]+c[0],n[1]+c[1],n[2]+c[2]],d=[f[0]-n[0],f[1]-n[1],f[2]-n[2]],l=Math.hypot(d[0],d[1],d[2]);if(!l)return null;
+  d[0]/=l;d[1]/=l;d[2]/=l;
+  let best=null;
+  for(const[k,on,hu]of[['skin','sk-on','sk-hu'],['bone','bo-on','bo-hu']]){if(S.mesh[k]&&S.vols[k]&&$(on).checked){const t=rayHit(S.vols[k],o,d,+$(hu).value);if(t!=null&&(best==null||t<best))best=t;}}
+  return best==null?null:[o[0]+d[0]*best,o[1]+d[1]*best,o[2]+d[2]*best];
+}
+function updLabel(){const e=$('vlabel');if(!e)return;const t=measLabel()||($('m3-on')&&$('m3-on').checked?'Tap the surface to place a point':'');e.textContent=t;e.hidden=!t;}
 const requestDraw=()=>{if(!drawQ){drawQ=true;requestAnimationFrame(draw);}};
 function drawMesh(it){gl.uniform4f(U.col,it.color[0],it.color[1],it.color[2],it.alpha);gl.bindVertexArray(it.m.vao);gl.drawElements(gl.TRIANGLES,it.m.n,gl.UNSIGNED_INT,0);}
 function draw(){
@@ -53,8 +66,7 @@ function draw(){
   if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h;}
   gl.viewport(0,0,w,h);gl.clearColor(0.043,0.07,0.125,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
   if(S.radius){
-    const near=Math.max(S.dist-S.radius*1.6,S.dist*0.05),far=S.dist+S.radius*1.6;
-    const M=viewProj(persp(FOV,w/h,near,far),S.R,S.dist,S.pan);
+    const M=camM(w,h);
     gl.useProgram(prog);gl.uniformMatrix4fv(U.mvp,false,new Float32Array(M));gl.uniformMatrix3fv(U.rot,false,rotColumnMajor(S.R));
     gl.enable(gl.DEPTH_TEST);
     const items=[];
@@ -71,6 +83,17 @@ function draw(){
       for(let a=0;a<3;a++){const w=new Float32Array([q[0],q[1],q[2],q[0],q[1],q[2]]);w[a]-=L;w[3+a]+=L;gl.bindBuffer(gl.ARRAY_BUFFER,lbuf);gl.bufferData(gl.ARRAY_BUFFER,w,gl.DYNAMIC_DRAW);gl.uniform4fv(LU.col,cols[a]);gl.drawArrays(gl.LINES,0,2);}
       gl.bindVertexArray(null);gl.enable(gl.DEPTH_TEST);
     }
+  }
+  const mm=getMeas();
+  if(S.center&&S.radius&&(mm.ms.length||mm.pend.length)){
+    gl.useProgram(lprog);gl.uniformMatrix4fv(LU.mvp,false,new Float32Array(camM(w,h)));gl.disable(gl.DEPTH_TEST);gl.bindVertexArray(lvao);
+    const c=S.center,Lc=S.radius*0.03,rel=p=>[p[0]-c[0],p[1]-c[1],p[2]-c[2]];
+    const strip=(pts,col,closed)=>{const q=pts.map(rel);if(closed)q.push(q[0]);const a=new Float32Array(q.length*3);q.forEach((p,i)=>{a[i*3]=p[0];a[i*3+1]=p[1];a[i*3+2]=p[2];});gl.bindBuffer(gl.ARRAY_BUFFER,lbuf);gl.bufferData(gl.ARRAY_BUFFER,a,gl.DYNAMIC_DRAW);gl.uniform4fv(LU.col,col);gl.drawArrays(gl.LINE_STRIP,0,q.length);};
+    const mark=(p,col)=>{const q=rel(p),a=new Float32Array([q[0]-Lc,q[1],q[2],q[0]+Lc,q[1],q[2],q[0],q[1]-Lc,q[2],q[0],q[1]+Lc,q[2],q[0],q[1],q[2]-Lc,q[0],q[1],q[2]+Lc]);gl.bindBuffer(gl.ARRAY_BUFFER,lbuf);gl.bufferData(gl.ARRAY_BUFFER,a,gl.DYNAMIC_DRAW);gl.uniform4fv(LU.col,col);gl.drawArrays(gl.LINES,0,6);};
+    const done=[0.22,0.88,1,1],pending=[1,0.7,0.28,1];
+    for(const m of mm.ms){if(m.t==='r')strip(m.pts,done,true);else{strip(m.pts,done,false);for(const p of m.pts)mark(p,done);}}
+    if(mm.pend.length){if(mm.pend.length>1)strip(mm.pend,pending,false);for(const p of mm.pend)mark(p,pending);}
+    gl.bindVertexArray(null);gl.enable(gl.DEPTH_TEST);
   }
   gizmo();
 }
@@ -132,17 +155,24 @@ function wire(){
   $('vexpand').onclick=()=>setMode('3d');
   if(window.ResizeObserver)new ResizeObserver(()=>{if(mode==='slices'){requestDraw();renderSlices();}}).observe($('slgrid'));
   $('xh-on').oninput=requestDraw;
+  setOnChange(()=>{requestDraw();updLabel();});
+  $('m3-on').oninput=()=>{if($('m3-on').checked)setToolExt($('m3-tool').value);updLabel();requestDraw();};
+  $('m3-tool').onchange=()=>{setToolExt($('m3-tool').value);updLabel();};
+  $('m3-undo').onclick=undoMeas;$('m3-clear').onclick=clearMeas;
   for(const b of document.querySelectorAll('#vpresets button'))b.onclick=()=>{if(!S)return;S.R=presetR(b.dataset.v);S.pan=[0,0];if(S.radius)S.dist=S.radius/Math.tan(FOV/2)*1.15;requestDraw();};
   for(const id of['sk-on','sk-op','bo-on','bo-op'])$(id).oninput=requestDraw;
   $('vrebuild').onclick=()=>{if(S)build();};
   addEventListener('resize',requestDraw);
-  const ptrs=new Map();
-  cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,[e.clientX,e.clientY]);});
-  const up=e=>{ptrs.delete(e.pointerId);};
+  const ptrs=new Map();let tap=null;
+  cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,[e.clientX,e.clientY]);tap=($('m3-on').checked&&ptrs.size===1)?{id:e.pointerId,x:e.clientX,y:e.clientY,moved:false}:null;});
+  const up=e=>{
+    if(tap&&tap.id===e.pointerId&&!tap.moved&&e.type==='pointerup'){const p=pick3d(e.clientX,e.clientY);if(p)addMeasPoint(p,$('m3-tool').value);else stat('No surface at that point');}
+    if(tap&&tap.id===e.pointerId)tap=null;ptrs.delete(e.pointerId);};
   cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
   cv.addEventListener('pointermove',e=>{
     const old=ptrs.get(e.pointerId);if(!old||!S||!S.radius)return;
     const nw=[e.clientX,e.clientY];
+    if(tap&&(ptrs.size>1||Math.hypot(nw[0]-tap.x,nw[1]-tap.y)>8))tap.moved=true;
     if(ptrs.size===1){S.R=rotateR(S.R,(nw[0]-old[0])*0.008,(nw[1]-old[1])*0.008);}
     else if(ptrs.size===2){
       const other=[...ptrs.entries()].find(([id])=>id!==e.pointerId)[1];

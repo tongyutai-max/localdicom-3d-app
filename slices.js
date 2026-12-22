@@ -3,7 +3,8 @@ const LB=[['R','L'],['A','P'],['I','S']];
 const lab=u=>{let a=0;for(let m=1;m<3;m++)if(Math.abs(u[m])>Math.abs(u[a]))a=m;return LB[a][u[a]>=0?1:0];};
 const OPP={L:'R',R:'L',A:'P',P:'A',S:'I',I:'S'};
 const KINDS=[['axial','sl-ax'],['coronal','sl-co'],['sagittal','sl-sa']];
-let vol=null,vols={},P=null,wl={c:300,w:1500},wired=false,tool='nav',ms=[],pend=[],cur=null,drag=null;
+let vol=null,vols={},P=null,wl={c:300,w:1500},wired=false,tool='nav',ms=[],pend=[],cur=null,drag=null,onChange=()=>{};
+export const setOnChange=f=>{onChange=f;};
 const lut=new Uint8ClampedArray(65536),cache=new Map(),layout={};
 function buildLut(){const lo=wl.c-wl.w/2;for(let i=0;i<65536;i++)lut[i]=255*(i-32768-lo)/wl.w;}
 const cl=(v,n)=>Math.min(n-1,Math.max(0,v));
@@ -16,8 +17,31 @@ export function roiStats(kind,v,P0,a0,a1,c0,c1){const info=planeInfo(kind,v,P0);
 const roiBox=d=>({a0:Math.min(d.a,d.na),a1:Math.max(d.a,d.na),c0:Math.min(d.c,d.nc),c1:Math.max(d.c,d.nc)});
 const roiCorners=d=>{const b=roiBox(d);return[[b.a0-.5,b.c0-.5],[b.a1+.5,b.c0-.5],[b.a1+.5,b.c1+.5],[b.a0-.5,b.c1+.5]].map(q=>fromPlaneF(d.kind,vol,d.P0,q[0],q[1]));};
 function mtext(t,pts){if(t==='d'&&pts.length>=2)return[dist3(pts[0],pts[1]).toFixed(1)+' mm'];if(t==='a'&&pts.length>=3){const g=angle3(pts[0],pts[1],pts[2]);return isNaN(g)?null:[g.toFixed(1)+'\u00b0'];}return null;}
+export function samp(v,x,y,z){
+  const nx=v.dims[0],ny=v.dims[1],nz=v.dims[2];x=Math.min(nx-1,Math.max(0,x));y=Math.min(ny-1,Math.max(0,y));z=Math.min(nz-1,Math.max(0,z));
+  const i=Math.min(nx-2,Math.floor(x)),j=Math.min(ny-2,Math.floor(y)),k=Math.min(nz-2,Math.floor(z)),fx=x-i,fy=y-j,fz=z-k,D=v.data,o=(k*ny+j)*nx+i,sy=nx,sz=nx*ny;
+  const c00=D[o]*(1-fx)+D[o+1]*fx,c10=D[o+sy]*(1-fx)+D[o+sy+1]*fx,c01=D[o+sz]*(1-fx)+D[o+sz+1]*fx,c11=D[o+sy+sz]*(1-fx)+D[o+sy+sz+1]*fx;
+  return(c00*(1-fy)+c10*fy)*(1-fz)+(c01*(1-fy)+c11*fy)*fz;
+}
+export function rayHit(v,o,d,thr){
+  const a=ijkF(v,o),b=ijkF(v,[o[0]+d[0],o[1]+d[1],o[2]+d[2]]),dv=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],lo=-0.5,hi=[v.dims[0]-0.5,v.dims[1]-0.5,v.dims[2]-0.5];
+  let t0=0,t1=Infinity;
+  for(let m=0;m<3;m++){if(Math.abs(dv[m])<1e-9){if(a[m]<lo||a[m]>hi[m])return null;continue;}let u=(lo-a[m])/dv[m],w=(hi[m]-a[m])/dv[m];if(u>w){const x=u;u=w;w=x;}t0=Math.max(t0,u);t1=Math.min(t1,w);}
+  if(!(t1>=t0))return null;
+  const step=0.5*Math.min(v.spacing[0],v.spacing[1],v.spacing[2]),at=t=>samp(v,a[0]+dv[0]*t,a[1]+dv[1]*t,a[2]+dv[2]*t);
+  for(let t=t0;t<=t1;t+=step){if(at(t)>=thr){if(t===t0)return t;let l=t-step,h=t;for(let n=0;n<14;n++){const mid=(l+h)/2;if(at(mid)>=thr)h=mid;else l=mid;}return h;}}
+  return null;
+}
 const mname=m=>m.t==='d'?'Distance '+m.text[0]:m.t==='a'?'Angle '+m.text[0]:'ROI '+m.kind+' '+m.text.join(' | ');
 function updList(){const e=$('mlist');if(!e)return;e.hidden=!ms.length;e.textContent=ms.length?'Approximate, not for diagnostic use\n'+ms.map((m,i)=>(i+1)+'. '+mname(m)).join('\n'):'';}
+export function measLabel(){const last=ms.length?mname(ms[ms.length-1]):'',h=(tool==='dist'||tool==='angle')&&pend.length?'Next: point '+(pend.length+1)+' of '+(tool==='angle'?3:2):'';return[last,h].filter(Boolean).join('\n');}
+export const getMeas=()=>({ms,pend});
+function commitPoint(p){if(!vol)return;pend.push(p);P=p.slice();const t=tool==='angle'?'a':'d';if(pend.length>=(t==='a'?3:2)){ms.push({t,pts:pend.slice(),text:mtext(t,pend)});pend=[];}updList();renderSlices();}
+function setTool(t){tool=t;pend=[];cur=null;drag=null;for(const b of document.querySelectorAll('#mtools button[data-tool]'))b.classList.toggle('on',b.dataset.tool===t);renderSlices();}
+export const setToolExt=setTool;
+export function addMeasPoint(p,def){if(tool!=='dist'&&tool!=='angle')setTool(def||'dist');commitPoint(p);}
+export function undoMeas(){if(pend.length)pend.pop();else ms.pop();cur=null;updList();renderSlices();}
+export function clearMeas(){ms=[];pend=[];cur=null;drag=null;updList();renderSlices();}
 function hint(){return tool==='dist'?'Distance: point '+(pend.length+1)+' of 2 (drag to aim, release to place)':tool==='angle'?'Angle: point '+(pend.length+1)+' of 3, point 2 is the vertex (drag to aim, release to place)':tool==='roi'?'ROI: drag a rectangle on any slice':'';}
 function drawMeas(ctx,kind,info,s,ox,oy,W,H){
   const ix=ijk(vol,P),cn=kind==='axial'?ix[2]:kind==='coronal'?ix[1]:ix[0],items=ms.slice();
@@ -86,6 +110,7 @@ function drawPlane(kind,id){
   ctx.textAlign='left';ctx.fillText(kind,4,H-8);
 }
 export function renderSlices(){
+  onChange();
   const wrap=$('slwrap');if(!vol||!wrap||wrap.hidden)return;
   for(const[k,id]of KINDS)drawPlane(k,id);
   const[i,j,k]=ijk(vol,P),hu=vol.data[(k*vol.dims[1]+j)*vol.dims[0]+i];
@@ -121,18 +146,16 @@ function wire(){
       if(tool==='roi'){if(drag&&drag.kind===kind){const b=roiBox(drag),st=roiStats(kind,vol,drag.P0,b.a0,b.a1,b.c0,b.c1);
         ms.push({t:'r',kind,P0:drag.P0,pts:roiCorners(drag),text:['mean '+st.mean.toFixed(1)+' \u00b1'+st.sd.toFixed(1)+' HU','min '+st.min+' max '+st.max,'n '+st.n+' | '+st.area.toFixed(0)+' mm\u00b2'],st});}
         drag=null;}
-      else if(cur){pend.push(cur);P=cur.slice();cur=null;const t=tool==='angle'?'a':'d';
-        if(pend.length>=(t==='a'?3:2)){ms.push({t,pts:pend.slice(),text:mtext(t,pend)});pend=[];}}
+      else if(cur){const p=cur;cur=null;commitPoint(p);return;}
       updList();renderSlices();});
     cv.addEventListener('pointercancel',()=>{down=false;cur=null;drag=null;renderSlices();});
   }
   const upd=()=>{wl={c:+$('sl-c').value,w:Math.max(1,+$('sl-w').value)};$('sl-wlv').textContent='C '+wl.c+' / W '+wl.w;buildLut();renderSlices();};
   $('sl-c').oninput=upd;$('sl-w').oninput=upd;
   for(const b of document.querySelectorAll('#slpresets button'))b.onclick=()=>{const[c,w]=b.dataset.wl.split(',');$('sl-c').value=c;$('sl-w').value=w;upd();};
-  const setTool=t=>{tool=t;pend=[];cur=null;drag=null;for(const b of document.querySelectorAll('#mtools button[data-tool]'))b.classList.toggle('on',b.dataset.tool===t);renderSlices();};
   for(const b of document.querySelectorAll('#mtools button[data-tool]'))b.onclick=()=>setTool(b.dataset.tool);
-  $('m-undo').onclick=()=>{if(pend.length)pend.pop();else ms.pop();cur=null;updList();renderSlices();};
-  $('m-clear').onclick=()=>{ms=[];pend=[];cur=null;drag=null;updList();renderSlices();};
+  $('m-undo').onclick=undoMeas;
+  $('m-clear').onclick=clearMeas;
   $('sl-vol').onchange=()=>{setActive($('sl-vol').value);renderSlices();};
   addEventListener('resize',renderSlices);
   upd();
