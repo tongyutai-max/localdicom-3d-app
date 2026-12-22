@@ -25,6 +25,7 @@ input[type=file]{display:none}
 .info{min-width:0;flex:1}.t{font-weight:600;font-size:14px;word-break:break-word}
 .m{font-size:12px;color:#8fa3bf;margin-top:2px;word-break:break-word}.w{font-size:12px;color:#f0b955;margin-top:2px}.f{font:11px ui-monospace,monospace;color:#6f819d;word-break:break-all}
 .row{display:flex;gap:6px;margin-top:6px}.row button{flex:1;background:#1e2a44;color:#e6edf7;border:1px solid #2c3d63;border-radius:8px;padding:8px;font-size:13px}.row button.on{background:#2f6fed;border-color:#2f6fed}
+#q{width:100%;padding:8px;border-radius:8px;background:#1e2a44;color:#e6edf7;border:1px solid #2c3d63;font-size:14px}.vrow{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 10px}.vrow canvas{background:#000;border-radius:4px}
 details{margin:12px 0;font-size:13px}.badges{font-size:12px;color:#8fa3bf;margin:18px 0}
 #upd{background:#1f7a4a;color:#fff;border:0;border-radius:8px;padding:8px 12px;margin-bottom:8px}
 </style>
@@ -44,7 +45,10 @@ details{margin:12px 0;font-size:13px}.badges{font-size:12px;color:#8fa3bf;margin
 <div id="sum"></div><div id="pick"></div>
 <label class="m"><input type="checkbox" id="showall"> Show hidden series</label> <span id="hid" class="m"></span>
 <div id="list"></div>
-<div class="m">The 3D viewer arrives in M3. Selections are not used yet.</div>
+<div id="vol"><div class="m">M2: build the volume from the selected skin/bone series (3D view comes in M3).</div>
+<select id="q"><option value="low">Low (192)</option><option value="med" selected>Medium (320)</option><option value="high">High (512, may crash)</option></select>
+<button class="big" id="build">Build volume from selected series</button>
+<div id="vout" class="m"></div><input type="range" id="pos" min="0" max="100" value="50" hidden style="width:100%"><div id="views"></div></div>
 <details><summary>Skipped files</summary><div id="skipped"></div></details>
 <button class="big alt" id="close">Close study (clear memory)</button>
 </div>

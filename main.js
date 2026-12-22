@@ -1,7 +1,8 @@
 import{fromFiles,fromZip,scanEntries}from'./scan.js';
 import{autoPick}from'./series.js';
 import{drawThumb}from'./thumb.js';
-const VERSION='0.1.0',$=id=>document.getElementById(id);
+import{setupVolumeUI,clearVolumes}from'./volui.js';
+const VERSION='0.2.0',$=id=>document.getElementById(id);
 const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e;};
 let st=null,stop=false,hadCtl=!!(navigator.serviceWorker&&navigator.serviceWorker.controller);
 $('ver').textContent='v'+VERSION;
@@ -22,7 +23,7 @@ if('serviceWorker'in navigator){
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl)location.reload();else{hadCtl=true;swStatus();}});
 }
 const show=id=>{for(const s of['landing','progress','picker'])$(s).hidden=s!==id;};
-function reset(){st=null;stop=true;$('list').replaceChildren();$('skipped').replaceChildren();$('folder').value='';$('zip').value='';show('landing');}
+function reset(){clearVolumes();st=null;stop=true;$('list').replaceChildren();$('skipped').replaceChildren();$('folder').value='';$('zip').value='';show('landing');}
 async function run(getEntries){
   stop=false;show('progress');$('pmsg').textContent='Reading files...';
   try{
@@ -65,5 +66,6 @@ function render(){
   const sk=$('skipped');sk.replaceChildren();
   const g={};for(const x of r.skipped)(g[x.reason]=g[x.reason]||[]).push(x.name);
   for(const[reason,names]of Object.entries(g)){sk.append(el('div','m',reason+': '+names.length));for(const n of names.slice(0,8))sk.append(el('div','f',n));}
+  setupVolumeUI(()=>st);
   $('hid').textContent=r.series.filter(s=>s.hidden).length+' hidden series (localizers, <5 slices, non-CT/MR)';
 }
