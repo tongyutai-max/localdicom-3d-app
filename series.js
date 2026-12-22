@@ -20,6 +20,7 @@ export function groupSeries(items){
     if(step){const gaps=diffs.filter(d=>d>1.5*step).length,dup=diffs.filter(d=>d<=1e-3).length;
       if(gaps)flags.push(gaps+' gap(s) in slice spacing');if(dup)flags.push(dup+' duplicate position(s)');}
     if(perUID[h0.seriesUID]>1)flags.push('split: other images with this series ID have a different orientation or size');
+    flags.push('info: '+arr.length+' images, iop '+(h0.iop||[]).map(v=>+v.toFixed(2)).join(',')+', series code v0.3.3');
     if((h0.imageType||[]).some(t=>/LOCALIZER/i.test(t)))flags.push('localizer');
     if(arr.some(a=>a.h.compressed&&!DECODABLE.has(a.h.transferSyntax)))flags.push('compressed ('+h0.transferSyntax+'), decoder not yet available');
     if(arr.some(a=>(a.h.frames||1)>1))flags.push('multi-frame, not supported yet');
