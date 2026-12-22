@@ -13,22 +13,41 @@
 :root{color-scheme:dark}
 body{margin:0;padding:env(safe-area-inset-top) 16px env(safe-area-inset-bottom);font:16px -apple-system,system-ui,sans-serif;background:#0b1220;color:#e6edf7}
 h1{font-size:22px;margin:20px 0 4px}
-.sub{color:#8fa3bf;font-size:13px;margin-bottom:16px}
-.warn{background:#3a2a10;border:1px solid #7a5a1a;border-radius:8px;padding:8px 10px;font-size:13px;margin-bottom:16px}
-label.btn{display:block;text-align:center;background:#2f6fed;border-radius:10px;padding:14px;margin:10px 0;font-weight:600}
-label.btn.alt{background:#1e2a44}
+.sub{color:#8fa3bf;font-size:13px;margin-bottom:12px}
+.warn{background:#3a2a10;border:1px solid #7a5a1a;border-radius:8px;padding:8px 10px;font-size:13px;margin-bottom:14px}
+label.btn,button.big{display:block;width:100%;box-sizing:border-box;text-align:center;background:#2f6fed;color:#fff;border:0;border-radius:10px;padding:14px;margin:10px 0;font:600 16px -apple-system,system-ui,sans-serif}
+label.btn.alt,button.big.alt{background:#1e2a44}
 input[type=file]{display:none}
-#out{white-space:pre-wrap;font:13px ui-monospace,monospace;background:#101a2e;border-radius:8px;padding:10px;margin-top:14px;min-height:60px}
-.badges{font-size:12px;color:#8fa3bf;margin-top:18px}
+#out,#sum,#pick{font:13px ui-monospace,monospace;color:#c9d6ea;margin:8px 0}
+#pick{color:#9fd0ff}
+.card{display:flex;gap:10px;background:#101a2e;border-radius:10px;padding:10px;margin:8px 0}
+.card canvas{width:96px;height:96px;border-radius:6px;flex:none;background:#0b1220}
+.info{min-width:0;flex:1}.t{font-weight:600;font-size:14px;word-break:break-word}
+.m{font-size:12px;color:#8fa3bf;margin-top:2px;word-break:break-word}.w{font-size:12px;color:#f0b955;margin-top:2px}.f{font:11px ui-monospace,monospace;color:#6f819d;word-break:break-all}
+.row{display:flex;gap:6px;margin-top:6px}.row button{flex:1;background:#1e2a44;color:#e6edf7;border:1px solid #2c3d63;border-radius:8px;padding:8px;font-size:13px}.row button.on{background:#2f6fed;border-color:#2f6fed}
+details{margin:12px 0;font-size:13px}.badges{font-size:12px;color:#8fa3bf;margin:18px 0}
+#upd{background:#1f7a4a;color:#fff;border:0;border-radius:8px;padding:8px 12px;margin-bottom:8px}
 </style>
 </head>
 <body>
 <h1>LocalDICOM-3D</h1>
 <div class="sub">All processing stays on this device.</div>
 <div class="warn">Not for diagnostic use. Research and education only.</div>
+<button id="upd" hidden>Update available: tap to reload</button>
+<div id="landing">
 <label class="btn">Open folder<input id="folder" type="file" webkitdirectory multiple></label>
 <label class="btn alt">Open ZIP<input id="zip" type="file" accept=".zip,application/zip"></label>
-<div id="out">Waiting for input.</div>
+<div id="out">Waiting for input. Patient name and ID are never read or shown.</div>
+</div>
+<div id="progress" hidden><div id="pmsg" class="m"></div><button class="big alt" id="cancel">Cancel</button></div>
+<div id="picker" hidden>
+<div id="sum"></div><div id="pick"></div>
+<label class="m"><input type="checkbox" id="showall"> Show hidden series</label> <span id="hid" class="m"></span>
+<div id="list"></div>
+<div class="m">The 3D viewer arrives in M3. Selections are not used yet.</div>
+<details><summary>Skipped files</summary><div id="skipped"></div></details>
+<button class="big alt" id="close">Close study (clear memory)</button>
+</div>
 <div class="badges"><span id="ver"></span> | <span id="net"></span> | <span id="sw"></span></div>
 <script src="./main.js" type="module"></script>
 </body>

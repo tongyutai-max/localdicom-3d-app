@@ -1,53 +1,69 @@
-const VERSION = '0.0.1-m0';
-const $ = (id) => document.getElementById(id);
-$('ver').textContent = 'v' + VERSION;
-
-function netState() { $('net').textContent = navigator.onLine ? 'online' : 'offline'; }
-addEventListener('online', netState);
-addEventListener('offline', netState);
-netState();
-
-if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('./sw.js').then(
-    () => { $('sw').textContent = 'offline cache on'; },
-    () => { $('sw').textContent = 'offline cache failed'; }
-  );
+import{fromFiles,fromZip,scanEntries}from'./scan.js';
+import{autoPick}from'./series.js';
+import{drawThumb}from'./thumb.js';
+const VERSION='0.1.0',$=id=>document.getElementById(id);
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e;};
+let st=null,stop=false,hadCtl=!!(navigator.serviceWorker&&navigator.serviceWorker.controller);
+$('ver').textContent='v'+VERSION;
+const net=()=>{$('net').textContent=navigator.onLine?'online':'offline';};
+addEventListener('online',net);addEventListener('offline',net);net();
+async function swStatus(){
+  if(!('serviceWorker'in navigator)){$('sw').textContent='no service worker';return;}
+  let n=0;try{for(const k of(await caches.keys()).filter(k=>k.startsWith('localdicom3d-')))n+=(await(await caches.open(k)).keys()).length;}catch(e){}
+  $('sw').textContent=(navigator.serviceWorker.controller?'offline ready':'not offline-ready yet: reload once while online')+' ('+n+' files cached)';
 }
-
-async function isDicom(file) {
-  if (file.size < 132) return false;
-  const b = new Uint8Array(await file.slice(128, 132).arrayBuffer());
-  return b[0] === 0x44 && b[1] === 0x49 && b[2] === 0x43 && b[3] === 0x4d;
+if('serviceWorker'in navigator){
+  navigator.serviceWorker.register('./sw.js').then(reg=>{
+    const ask=()=>{$('upd').hidden=false;$('upd').onclick=()=>reg.waiting&&reg.waiting.postMessage('skipWaiting');};
+    if(reg.waiting&&navigator.serviceWorker.controller)ask();
+    reg.addEventListener('updatefound',()=>{const w=reg.installing;if(w)w.addEventListener('statechange',()=>{if(w.state==='installed'&&navigator.serviceWorker.controller)ask();});});
+    swStatus();
+  },()=>{$('sw').textContent='service worker failed';});
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl)location.reload();else{hadCtl=true;swStatus();}});
 }
-
-async function scanFolder(files) {
-  const list = Array.from(files);
-  let dicom = 0, other = 0, bytes = 0, i = 0;
-  const dirs = new Set();
-  const CONC = 16;
-  async function worker() {
-    while (i < list.length) {
-      const f = list[i++];
-      if (await isDicom(f)) {
-        dicom++; bytes += f.size;
-        const p = f.webkitRelativePath || f.name;
-        dirs.add(p.split('/').slice(0, -1).join('/'));
-      } else other++;
-      if ((i & 63) === 0) $('out').textContent = 'Scanning ' + i + ' / ' + list.length;
+const show=id=>{for(const s of['landing','progress','picker'])$(s).hidden=s!==id;};
+function reset(){st=null;stop=true;$('list').replaceChildren();$('skipped').replaceChildren();$('folder').value='';$('zip').value='';show('landing');}
+async function run(getEntries){
+  stop=false;show('progress');$('pmsg').textContent='Reading files...';
+  try{
+    const entries=await getEntries();
+    const r=await scanEntries(entries,{onProgress:(d,t)=>{$('pmsg').textContent='Scanning '+d+' / '+t;},cancelled:()=>stop});
+    if(stop){reset();return;}
+    st={r,sel:autoPick(r.series),all:false};render();
+  }catch(e){show('landing');$('out').textContent='Error: '+(e.message||e);}
+}
+$('folder').addEventListener('change',e=>{if(e.target.files.length)run(async()=>fromFiles(e.target.files));});
+$('zip').addEventListener('change',e=>{if(e.target.files[0])run(()=>fromZip(e.target.files[0]));});
+$('cancel').onclick=()=>{stop=true;};
+$('close').onclick=reset;
+$('showall').onchange=e=>{st.all=e.target.checked;render();};
+const fmt=v=>v==null?'?':(Math.round(v*100)/100);
+function render(){
+  const{r,sel}=st;show('picker');
+  $('sum').textContent='Files '+r.total+' | DICOM '+r.dicom+' | Series '+r.series.length+' | Skipped '+r.skipped.length;
+  const nm=id=>id==null?'none':'#'+(r.series[id].num??r.series[id].id)+' '+(r.series[id].desc||'(no description)');
+  $('pick').textContent='Skin from: '+nm(sel.skin)+'  |  Bone from: '+nm(sel.bone)+'  (auto-pick is a heuristic)';
+  const list=$('list');list.replaceChildren();
+  const thumbs=[];
+  for(const s of r.series){
+    if(s.hidden&&!st.all)continue;
+    const c=el('div','card'),cv=el('canvas');cv.width=cv.height=96;c.append(cv);
+    const b=el('div','info');
+    b.append(el('div','t','#'+(s.num??s.id)+'  '+(s.desc||'(no description)')));
+    b.append(el('div','m',[s.modality,s.orient,s.n+' slices',fmt(s.thick)+' mm thick'+(s.step?' / '+fmt(s.step)+' mm step':''),s.rows+'x'+s.cols,fmt(s.px)+' mm px'].join(' | ')));
+    b.append(el('div','m','Kernel: '+(s.kernel||'?')+' | Contrast: '+s.contrast+(s.bodyPart?' | '+s.bodyPart:'')));
+    if(s.zrange)b.append(el('div','m','Position range: '+fmt(s.zrange[0])+' to '+fmt(s.zrange[1])+' mm'));
+    for(const f of s.flags)b.append(el('div','w','! '+f));
+    const row=el('div','row');
+    for(const k of['skin','bone']){
+      const btn=el('button',sel[k]===s.id?'on':'',(sel[k]===s.id?'✓ ':'')+k);
+      btn.onclick=()=>{sel[k]=sel[k]===s.id?null:s.id;render();};row.append(btn);
     }
+    b.append(row);c.append(b);list.append(c);thumbs.push([s,cv]);
   }
-  await Promise.all(Array.from({ length: CONC }, worker));
-  $('out').textContent =
-    'Files: ' + list.length + '\nDICOM (DICM preamble): ' + dicom +
-    '\nOther/skipped: ' + other + '\nDICOM size: ' + (bytes / 1048576).toFixed(1) + ' MB' +
-    '\nSubfolders with DICOM: ' + dirs.size +
-    '\n\nM0 only counts files. Series parsing comes in M1.';
+  (async()=>{for(const[s,cv]of thumbs){if(!st||st.r!==r)return;await drawThumb(s,cv);}})();
+  const sk=$('skipped');sk.replaceChildren();
+  const g={};for(const x of r.skipped)(g[x.reason]=g[x.reason]||[]).push(x.name);
+  for(const[reason,names]of Object.entries(g)){sk.append(el('div','m',reason+': '+names.length));for(const n of names.slice(0,8))sk.append(el('div','f',n));}
+  $('hid').textContent=r.series.filter(s=>s.hidden).length+' hidden series (localizers, <5 slices, non-CT/MR)';
 }
-
-$('folder').addEventListener('change', (e) => {
-  if (e.target.files.length) scanFolder(e.target.files);
-});
-$('zip').addEventListener('change', (e) => {
-  const f = e.target.files[0];
-  if (f) $('out').textContent = 'ZIP selected: ' + f.name + ' (' + (f.size / 1048576).toFixed(1) + ' MB)\nUnzipping comes in M1.';
-});
