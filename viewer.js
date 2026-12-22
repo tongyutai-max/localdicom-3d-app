@@ -74,6 +74,8 @@ async function build(){
       const vol=S.vols[k];if(!vol)continue;
       const iso=+$(hu).value;
       const opts=k==='skin'?{keep:$(keepEl).checked?'largest':'frac',minFrac:0.01,minTris:300}:{keep:'frac',minFrac:0.01,minTris:300};
+      opts.smooth=Math.max(0,Math.min(20,Math.round(+$('sm').value||0)));
+      if(k==='bone'&&res.skin&&res.skin.bbox&&$('bo-in').checked)opts.bounds=res.skin.bbox;
       res[k]=await extractSurface(vol,iso,{...opts,cancelled:()=>my!==tok,onProgress:(d,t)=>stat((k==='skin'?'Skin':'Bone')+' surface '+Math.round(100*d/t)+'%')});
       T[k]=res[k];
     }
@@ -127,7 +129,7 @@ export async function openViewer(skinVol,boneVol){
     freeMeshes();tok++;
     S={vols:{skin:skinVol,bone:boneVol},mesh:{},R:presetR('anterior'),pan:[0,0],dist:1,radius:0};
     $('sk-on').disabled=$('sk-op').disabled=$('sk-hu').disabled=$('sk-keep').disabled=!skinVol;
-    $('bo-on').disabled=$('bo-op').disabled=$('bo-hu').disabled=!boneVol;
+    $('bo-on').disabled=$('bo-op').disabled=$('bo-hu').disabled=$('bo-in').disabled=!boneVol;
     requestDraw();
     await build();
   }catch(e){stat('Error: '+(e.message||e));}

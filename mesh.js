@@ -3,7 +3,7 @@ const OOB=-32768;
 const EA=[0,2,4,6,0,1,4,5,0,1,2,3],EB=[1,3,5,7,2,3,6,7,4,5,6,7];
 const CX=[0,1,0,1,0,1,0,1],CY=[0,0,1,1,0,0,1,1],CZ=[0,0,0,0,1,1,1,1];
 function grow(a,need){if(a.length>=need)return a;const b=new a.constructor(Math.max(need,a.length*2));b.set(a);return b;}
-export async function extractSurface(vol,iso,{onProgress=()=>{},keep='all',minFrac=0.01,minTris=200,cancelled=()=>false}={}){
+export async function extractSurface(vol,iso,{onProgress=()=>{},keep='all',minFrac=0.01,minTris=200,bounds=null,smooth=0,cancelled=()=>false}={}){
   const[nx,ny,nz]=vol.dims,X=nx+2,Y=ny+2,Z=nz+2,XY=X*Y;
   let f=new Int16Array(XY*Z).fill(OOB);
   for(let k=0;k<nz;k++)for(let j=0;j<ny;j++){const row=(k*ny+j)*nx;f.set(vol.data.subarray(row,row+nx),((k+1)*Y+(j+1))*X+1);}
@@ -61,6 +61,7 @@ export async function extractSurface(vol,iso,{onProgress=()=>{},keep='all',minFr
     if(k%12===0){onProgress(k,Z);await tick();}
   }
   const nt=ni/3;
+  const[sx,sy,sz]=vol.spacing,AX=vol.axes.x,AY=vol.axes.y,AZ=vol.axes.z,O=vol.origin;
   if(!nt)return{pos:new Float32Array(0),nrm:new Float32Array(0),idx:new Uint32Array(0),nv:0,nt:0,bbox:null,dropped:{comps:0,tris:0},comps:0};
   const parent=new Int32Array(nv);for(let i=0;i<nv;i++)parent[i]=i;
   const find=a=>{while(parent[a]!==a){parent[a]=parent[parent[a]];a=parent[a];}return a;};
@@ -69,8 +70,20 @@ export async function extractSurface(vol,iso,{onProgress=()=>{},keep='all',minFr
   for(let t2=0;t2<nt;t2++){const r=find(ix[3*t2]);cnts.set(r,(cnts.get(r)||0)+1);}
   let maxC=0;for(const c of cnts.values())if(c>maxC)maxC=c;
   const thr=keep==='largest'?maxC:(keep==='frac'?Math.max(minTris,minFrac*maxC):0);
+  let cen=null;
+  if(bounds){
+    cen=new Map();
+    for(let v=0;v<nv;v++){
+      const r=find(v);if(!cnts.has(r))continue;
+      const ox=(vp[3*v]-1)*sx,oy=(vp[3*v+1]-1)*sy,oz=(vp[3*v+2]-1)*sz;
+      let e=cen.get(r);if(!e){e=[0,0,0,0];cen.set(r,e);}
+      for(let m=0;m<3;m++)e[m]+=O[m]+AX[m]*ox+AY[m]*oy+AZ[m]*oz;
+      e[3]++;
+    }
+  }
+  const inB=r=>{if(!cen)return true;const e=cen.get(r);if(!e)return false;for(let m=0;m<3;m++){const c=e[m]/e[3];if(c<bounds.min[m]||c>bounds.max[m])return false;}return true;};
   const keepRoot=new Set();let kt=0;
-  for(const[r,c]of cnts)if(c>=thr){keepRoot.add(r);kt+=c;}
+  for(const[r,c]of cnts)if(c>=thr&&inB(r)){keepRoot.add(r);kt+=c;}
   const remap=new Int32Array(nv).fill(-1);let nvo=0;
   const outIdx=new Uint32Array(kt*3);let oi=0;
   for(let t2=0;t2<nt;t2++){
@@ -78,7 +91,6 @@ export async function extractSurface(vol,iso,{onProgress=()=>{},keep='all',minFr
     for(let q=0;q<3;q++){const v=ix[3*t2+q];if(remap[v]<0)remap[v]=nvo++;outIdx[oi++]=remap[v];}
   }
   const pos=new Float32Array(nvo*3),nrm=new Float32Array(nvo*3);
-  const[sx,sy,sz]=vol.spacing,AX=vol.axes.x,AY=vol.axes.y,AZ=vol.axes.z,O=vol.origin;
   const mn=[1e9,1e9,1e9],mx=[-1e9,-1e9,-1e9];
   for(let v=0;v<nv;v++){
     const o=remap[v];if(o<0)continue;
@@ -93,5 +105,28 @@ export async function extractSurface(vol,iso,{onProgress=()=>{},keep='all',minFr
     nrm[3*o]=nxv/l;nrm[3*o+1]=nyv/l;nrm[3*o+2]=nzv/l;
   }
   f=null;
+  if(smooth>0&&nvo>0){
+    const acc=new Float32Array(nvo*3),cn=new Uint16Array(nvo);
+    for(let t2=0;t2<kt;t2++){const a=outIdx[3*t2],b=outIdx[3*t2+1],c=outIdx[3*t2+2];cn[a]+=2;cn[b]+=2;cn[c]+=2;}
+    const step=lam=>{
+      acc.fill(0);
+      for(let t2=0;t2<kt;t2++){
+        const a=3*outIdx[3*t2],b=3*outIdx[3*t2+1],c=3*outIdx[3*t2+2];
+        for(let q=0;q<3;q++){acc[a+q]+=pos[b+q]+pos[c+q];acc[b+q]+=pos[a+q]+pos[c+q];acc[c+q]+=pos[a+q]+pos[b+q];}
+      }
+      for(let v=0;v<nvo;v++){const k=cn[v]||1;for(let q=0;q<3;q++)pos[3*v+q]+=lam*(acc[3*v+q]/k-pos[3*v+q]);}
+    };
+    for(let i=0;i<smooth;i++){step(0.5);step(-0.53);if(i%3===2)await tick();}
+    nrm.fill(0);
+    for(let t2=0;t2<kt;t2++){
+      const a=3*outIdx[3*t2],b=3*outIdx[3*t2+1],c=3*outIdx[3*t2+2];
+      const ux=pos[b]-pos[a],uy=pos[b+1]-pos[a+1],uz=pos[b+2]-pos[a+2],wx=pos[c]-pos[a],wy=pos[c+1]-pos[a+1],wz=pos[c+2]-pos[a+2];
+      const nx2=uy*wz-uz*wy,ny2=uz*wx-ux*wz,nz2=ux*wy-uy*wx;
+      for(const i of[a,b,c]){nrm[i]+=nx2;nrm[i+1]+=ny2;nrm[i+2]+=nz2;}
+    }
+    for(let v=0;v<nvo;v++){const l=Math.hypot(nrm[3*v],nrm[3*v+1],nrm[3*v+2])||1;nrm[3*v]/=l;nrm[3*v+1]/=l;nrm[3*v+2]/=l;}
+    mn[0]=mn[1]=mn[2]=1e9;mx[0]=mx[1]=mx[2]=-1e9;
+    for(let v=0;v<nvo;v++)for(let q=0;q<3;q++){const p=pos[3*v+q];if(p<mn[q])mn[q]=p;if(p>mx[q])mx[q]=p;}
+  }
   return{pos,nrm,idx:outIdx,nv:nvo,nt:kt,bbox:{min:mn,max:mx},comps:keepRoot.size,dropped:{comps:cnts.size-keepRoot.size,tris:nt-kt}};
 }

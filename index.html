@@ -31,7 +31,7 @@ input[type=file]{display:none}
 #vwrap{flex:1;position:relative;min-height:0}#vcanvas{width:100%;height:100%;display:block;touch-action:none}#vgiz{position:absolute;left:8px;top:8px;width:110px;height:110px;pointer-events:none}
 #vpanel{padding:8px 12px calc(env(safe-area-inset-bottom) + 10px);background:#101a2e;font-size:13px}
 #vpresets{display:flex;gap:6px;margin-bottom:8px}#vpresets button{flex:1;background:#1e2a44;color:#e6edf7;border:1px solid #2c3d63;border-radius:8px;padding:9px 0;font-size:13px}
-.vctl{display:flex;align-items:center;gap:8px;margin:5px 0}.vctl label{width:62px}.vctl input[type=range]{flex:1}.vctl input[type=number]{width:62px;padding:5px;border-radius:6px;background:#1e2a44;color:#e6edf7;border:1px solid #2c3d63}
+.vctl{display:flex;align-items:center;gap:8px;margin:5px 0}.vctl label{white-space:nowrap}.vctl label.w{width:62px}.vctl input[type=number].sm{width:52px}.vctl input[type=range]{flex:1}.vctl input[type=number]{width:62px;padding:5px;border-radius:6px;background:#1e2a44;color:#e6edf7;border:1px solid #2c3d63}
 #vrebuild{background:#2f6fed;color:#fff;border:0;border-radius:8px;padding:9px 14px;font-size:14px;margin-top:4px}
 details{margin:12px 0;font-size:13px}.badges{font-size:12px;color:#8fa3bf;margin:18px 0}
 #upd{background:#1f7a4a;color:#fff;border:0;border-radius:8px;padding:8px 12px;margin-bottom:8px}
@@ -66,9 +66,10 @@ details{margin:12px 0;font-size:13px}.badges{font-size:12px;color:#8fa3bf;margin
 <div id="vwrap"><canvas id="vcanvas"></canvas><canvas id="vgiz" width="110" height="110"></canvas></div>
 <div id="vpanel">
 <div id="vpresets"><button data-v="anterior">Ant</button><button data-v="posterior">Post</button><button data-v="left">Left</button><button data-v="right">Right</button><button data-v="superior">Sup</button><button data-v="inferior">Inf</button></div>
-<div class="vctl"><label><input type="checkbox" id="sk-on" checked> Skin</label><input type="range" id="sk-op" min="5" max="100" value="40"><input type="number" id="sk-hu" value="-300" step="25" title="HU threshold"></div>
-<div class="vctl"><label><input type="checkbox" id="bo-on" checked> Bone</label><input type="range" id="bo-op" min="5" max="100" value="100"><input type="number" id="bo-hu" value="300" step="25" title="HU threshold"></div>
-<div class="vctl"><label><input type="checkbox" id="sk-keep" checked> Skin: largest piece only</label><button id="vrebuild">Rebuild surfaces</button></div>
+<div class="vctl"><label class="w"><input type="checkbox" id="sk-on" checked> Skin</label><input type="range" id="sk-op" min="5" max="100" value="40"><input type="number" id="sk-hu" value="-300" step="25" title="HU threshold"></div>
+<div class="vctl"><label class="w"><input type="checkbox" id="bo-on" checked> Bone</label><input type="range" id="bo-op" min="5" max="100" value="100"><input type="number" id="bo-hu" value="300" step="25" title="HU threshold"></div>
+<div class="vctl"><label><input type="checkbox" id="sk-keep" checked> Largest skin piece</label><label><input type="checkbox" id="bo-in" checked> Bone inside skin</label></div>
+<div class="vctl"><label>Smooth <input type="number" class="sm" id="sm" value="6" min="0" max="20"></label><button id="vrebuild">Rebuild surfaces</button></div>
 </div></div>
 <script src="./main.js" type="module"></script>
 </body>
