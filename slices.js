@@ -18,13 +18,13 @@ export function planeInfo(kind,v,p){
   const[nx,ny,nz]=v.dims,[sx,sy,sz]=v.spacing,D=v.data,A=v.axes,[i,j,k]=ijk(v,p);
   if(kind==='axial'){const b=lab(A.y);return{w:nx,h:ny,pw:sx,ph:sy,ca:i,cb:j,key:'a'+k,get:(a,c)=>D[(k*ny+c)*nx+a],right:lab(A.x),bottom:b,top:OPP[b]};}
   if(kind==='coronal')return{w:nx,h:nz,pw:sx,ph:sz,ca:i,cb:nz-1-k,key:'c'+j,get:(a,c)=>D[((nz-1-c)*ny+j)*nx+a],right:lab(A.x),top:lab(A.z),bottom:OPP[lab(A.z)]};
-  return{w:ny,h:nz,pw:sy,ph:sz,ca:j,cb:nz-1-k,key:'s'+i,get:(a,c)=>D[((nz-1-c)*ny+a)*nx+i],right:lab(A.y),top:lab(A.z),bottom:OPP[lab(A.z)]};
+  return{w:ny,h:nz,pw:sy,ph:sz,ca:ny-1-j,cb:nz-1-k,key:'s'+i,get:(a,c)=>D[((nz-1-c)*ny+(ny-1-a))*nx+i],right:OPP[lab(A.y)],top:lab(A.z),bottom:OPP[lab(A.z)]};
 }
 export function fromPlane(kind,v,p,a,c){
   const[nx,ny,nz]=v.dims,[i,j,k]=ijk(v,p);
   if(kind==='axial')return toMM(v,cl(a,nx),cl(c,ny),k);
   if(kind==='coronal')return toMM(v,cl(a,nx),j,cl(nz-1-c,nz));
-  return toMM(v,i,cl(a,ny),cl(nz-1-c,nz));
+  return toMM(v,i,cl(ny-1-a,ny),cl(nz-1-c,nz));
 }
 function image(kind,info){
   const key=info.key+'|'+wl.c+'|'+wl.w;let e=cache.get(kind);
@@ -55,7 +55,7 @@ export function renderSlices(){
   const wrap=$('slwrap');if(!vol||!wrap||wrap.hidden)return;
   for(const[k,id]of KINDS)drawPlane(k,id);
   const[i,j,k]=ijk(vol,P),hu=vol.data[(k*vol.dims[1]+j)*vol.dims[0]+i];
-  $('sl-info').textContent='HU '+hu+'\nvoxel '+i+', '+j+', '+k+'\nL '+P[0].toFixed(1)+'  P '+P[1].toFixed(1)+'  S '+P[2].toFixed(1)+' mm';
+  $('sl-info').textContent='HU '+hu+' | voxel '+i+','+j+','+k+' | L '+P[0].toFixed(1)+'  P '+P[1].toFixed(1)+'  S '+P[2].toFixed(1)+' mm';
 }
 export function getPoint(){return P?P.slice():null;}
 export function clearSlices(){vol=null;vols={};P=null;cache.clear();}

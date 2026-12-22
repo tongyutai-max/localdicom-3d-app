@@ -48,6 +48,7 @@ const requestDraw=()=>{if(!drawQ){drawQ=true;requestAnimationFrame(draw);}};
 function drawMesh(it){gl.uniform4f(U.col,it.color[0],it.color[1],it.color[2],it.alpha);gl.bindVertexArray(it.m.vao);gl.drawElements(gl.TRIANGLES,it.m.n,gl.UNSIGNED_INT,0);}
 function draw(){
   drawQ=false;if(!S||!gl||$('viewer').hidden||$('vwrap').hidden)return;
+  if(gl.isContextLost()){stat('Graphics context lost: close and reopen the viewer.');return;}
   const dpr=Math.min(window.devicePixelRatio||1,2),w=Math.max(1,Math.round(cv.clientWidth*dpr)),h=Math.max(1,Math.round(cv.clientHeight*dpr));
   if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h;}
   gl.viewport(0,0,w,h);gl.clearColor(0.043,0.07,0.125,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
@@ -112,14 +113,24 @@ async function build(){
   $('vrebuild').disabled=false;
 }
 function setMode(m){
-  mode=m;$('vwrap').hidden=$('vpanel').hidden=m!=='3d';$('slwrap').hidden=$('slpanel').hidden=m==='3d';
+  mode=m;const V=$('viewer'),vw=$('vwrap'),vp=$('vpanel');
+  if(m==='3d'){
+    vw.classList.remove('incell');V.insertBefore(vw,$('slwrap'));V.appendChild(vp);
+    $('slwrap').hidden=true;$('slpanel').hidden=true;
+  }else{
+    $('slwrap').hidden=false;$('slpanel').hidden=false;
+    $('cell3d').appendChild(vw);vw.classList.add('incell');$('d3body').appendChild(vp);
+  }
+  vw.hidden=false;vp.hidden=false;
   $('vmode').textContent=m==='3d'?'Slices':'3D';
-  if(m==='3d')requestDraw();else requestAnimationFrame(renderSlices);
+  requestDraw();requestAnimationFrame(()=>{renderSlices();requestDraw();});
 }
 function wire(){
   if(wired)return;wired=true;
   $('vclose').onclick=()=>{$('viewer').hidden=true;};
   $('vmode').onclick=()=>setMode(mode==='3d'?'slices':'3d');
+  $('vexpand').onclick=()=>setMode('3d');
+  if(window.ResizeObserver)new ResizeObserver(()=>{if(mode==='slices'){requestDraw();renderSlices();}}).observe($('slgrid'));
   $('xh-on').oninput=requestDraw;
   for(const b of document.querySelectorAll('#vpresets button'))b.onclick=()=>{if(!S)return;S.R=presetR(b.dataset.v);S.pan=[0,0];if(S.radius)S.dist=S.radius/Math.tan(FOV/2)*1.15;requestDraw();};
   for(const id of['sk-on','sk-op','bo-on','bo-op'])$(id).oninput=requestDraw;
