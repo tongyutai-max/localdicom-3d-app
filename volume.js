@@ -66,8 +66,39 @@ export async function buildVolume(series,{quality='med',maxDim,maxVox,onProgress
   if(P.k>1)notes.push('z interpolated x'+P.k);
   if(step>3)notes.push('coarse z ('+step.toFixed(1)+' mm): surfaces will show stepping');
   if(series.flags.some(x=>/gap/.test(x)))notes.push('slice gaps were interpolated across');
-  return{data,dims:[nx,ny,nz],spacing:[vx,vy,dz],origin,axes:{x:r,y:c,z:n},huRange:[mn,mx],notes,
-    mb:+(data.byteLength/1048576).toFixed(1),source:series.id};
+  let vol={data,dims:[nx,ny,nz],spacing:[vx,vy,dz],origin,axes:{x:r,y:c,z:n},huRange:[mn,mx],notes,source:series.id};
+  const LB=[['R','L'],['A','P'],['I','S']],lab=u=>{let a=0;for(let m=1;m<3;m++)if(Math.abs(u[m])>Math.abs(u[a]))a=m;return LB[a][u[a]>=0?1:0];};
+  notes.push('stored axes: x->'+lab(r)+' y->'+lab(c)+' z->'+lab(n)+' (iop '+h0.iop.map(q=>+q.toFixed(3)).join(',')+')');
+  const R=reorient(vol);
+  if(R&&!R.same){
+    vol={...vol,data:R.data,dims:R.dims,spacing:R.spacing,origin:R.origin,axes:{x:[1,0,0],y:[0,1,0],z:[0,0,1]}};
+    notes.push('reoriented to patient axes (L,P,S)');
+  }else if(R)notes.push('already in patient axes (L,P,S)');
+  else notes.push('oblique acquisition: shown in stored planes, not reoriented');
+  vol.mb=+(vol.data.byteLength/1048576).toFixed(1);
+  notes.push('volume code v0.3.1');
+  return vol;
+}
+
+function reorient(v){
+  const A=[v.axes.x,v.axes.y,v.axes.z],asg=[-1,-1,-1],used=new Set();
+  for(let p=0;p<3;p++){
+    let best=-1,bv=0.9;
+    for(let a=0;a<3;a++)if(!used.has(a)&&Math.abs(A[a][p])>bv){best=a;bv=Math.abs(A[a][p]);}
+    if(best<0)return null;
+    asg[p]=best;used.add(best);
+  }
+  const flip=asg.map((a,p)=>A[a][p]<0),n=v.dims,S=[1,n[0],n[0]*n[1]];
+  const nd=asg.map(a=>n[a]),sp=asg.map(a=>v.spacing[a]);
+  if(asg.every((a,p)=>a===p)&&!flip.some(Boolean))return{asg,flip,same:true};
+  const st=asg.map((a,p)=>flip[p]?-S[a]:S[a]);
+  let base=0;asg.forEach((a,p)=>{if(flip[p])base+=(n[a]-1)*S[a];});
+  const src=v.data,out=new Int16Array(src.length),[nx,ny,nz]=nd;
+  let o=0;
+  for(let z=0;z<nz;z++)for(let y=0;y<ny;y++){let idx=base+y*st[1]+z*st[2];for(let x=0;x<nx;x++,idx+=st[0])out[o++]=src[idx];}
+  const idx0=[0,0,0];asg.forEach((a,p)=>{idx0[a]=flip[p]?n[a]-1:0;});
+  const origin=voxelToPatient(v,idx0[0],idx0[1],idx0[2]);
+  return{asg,flip,same:false,data:out,dims:nd,spacing:sp,origin};
 }
 export function voxelToPatient(v,i,j,k){
   const[a,b,c]=[i*v.spacing[0],j*v.spacing[1],k*v.spacing[2]];
