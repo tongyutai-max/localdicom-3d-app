@@ -4,7 +4,8 @@ const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]
 const median=a=>{if(!a.length)return null;const s=[...a].sort((x,y)=>x-y),m=s.length>>1;return s.length%2?s[m]:(s[m-1]+s[m])/2;};
 export function groupSeries(items){
   const map=new Map();
-  for(const it of items){if(!map.has(it.h.seriesUID))map.set(it.h.seriesUID,[]);map.get(it.h.seriesUID).push(it);}
+  for(const it of items){const k=it.h.seriesUID+'|'+(it.h.iop||[]).map(v=>v.toFixed(3)).join(',')+'|'+it.h.rows+'x'+it.h.cols;if(!map.has(k))map.set(k,[]);map.get(k).push(it);}
+  const perUID={};for(const arr of map.values()){const u=arr[0].h.seriesUID;perUID[u]=(perUID[u]||0)+1;}
   const out=[];
   for(const[uid,arr]of map){
     const h0=arr[0].h;let normal=null;
@@ -18,6 +19,7 @@ export function groupSeries(items){
     if(!hasPos)flags.push('no position data');
     if(step){const gaps=diffs.filter(d=>d>1.5*step).length,dup=diffs.filter(d=>d<=1e-3).length;
       if(gaps)flags.push(gaps+' gap(s) in slice spacing');if(dup)flags.push(dup+' duplicate position(s)');}
+    if(perUID[h0.seriesUID]>1)flags.push('split: other images with this series ID have a different orientation or size');
     if((h0.imageType||[]).some(t=>/LOCALIZER/i.test(t)))flags.push('localizer');
     if(arr.some(a=>a.h.compressed&&!DECODABLE.has(a.h.transferSyntax)))flags.push('compressed ('+h0.transferSyntax+'), decoder not yet available');
     if(arr.some(a=>(a.h.frames||1)>1))flags.push('multi-frame, not supported yet');
@@ -30,7 +32,7 @@ export function groupSeries(items){
       flags,compressed:arr.some(a=>a.h.compressed&&!DECODABLE.has(a.h.transferSyntax)),codec:arr.some(a=>a.h.compressed&&DECODABLE.has(a.h.transferSyntax))?'JPEG Lossless':'',multiframe:arr.some(a=>(a.h.frames||1)>1),localizer:flags.includes('localizer'),
       zrange:hasPos?[arr[0].pos,arr[arr.length-1].pos]:null,forUID:h0.forUID||'',slices:arr});
   }
-  out.sort((a,b)=>(a.studyUID<b.studyUID?-1:a.studyUID>b.studyUID?1:0)||((a.num||0)-(b.num||0)));
+  out.sort((a,b)=>(a.studyUID<b.studyUID?-1:a.studyUID>b.studyUID?1:0)||((a.num||0)-(b.num||0))||(b.n-a.n));
   out.forEach((s,i)=>{s.id=i;s.hidden=s.localizer||!['CT','MR'].includes(s.modality)||s.n<5;});
   return out;
 }
